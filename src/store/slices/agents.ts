@@ -96,16 +96,17 @@ interface OpenClawModelItem {
   available?: boolean;
 }
 
-const PRIORITY_DOC_FILES = [
+const PRIORITY_DOC_FILES: string[] = [
   'IDENTITY.md',
   'AGENTS.md',
   'SOUL.md',
   'USER.md',
-  'TOOLS.md',
   'MEMORY.md',
   'HEARTBEAT.md',
-  'BOOTSTRAP.md',
+  'TOOLS.md',
 ];
+
+const ALLOWED_WORKSPACE_FILE_SET = new Set<string>(PRIORITY_DOC_FILES);
 
 function sortWorkspaceFiles(files: AgentWorkspaceFile[]): AgentWorkspaceFile[] {
   return [...files].sort((a, b) => {
@@ -390,13 +391,15 @@ export const createAgentsSlice: StateCreator<AppStore, [], [], AgentsSlice> = (s
 
         if (filesListRes.status === 'fulfilled' && Array.isArray(filesListRes.value?.files)) {
           for (const f of filesListRes.value.files) {
-            if (f?.name) filesMap.set(f.name, { ...f });
+            if (f?.name && ALLOWED_WORKSPACE_FILE_SET.has(f.name)) {
+              filesMap.set(f.name, { ...f });
+            }
           }
         }
 
         if (workspaceListRes.status === 'fulfilled' && Array.isArray(workspaceListRes.value?.entries)) {
           for (const item of workspaceListRes.value.entries) {
-            if (item.kind !== 'file' || !item.name) continue;
+            if (item.kind !== 'file' || !item.name || !ALLOWED_WORKSPACE_FILE_SET.has(item.name)) continue;
             if (!filesMap.has(item.name)) {
               filesMap.set(item.name, {
                 name: item.name,
@@ -409,7 +412,7 @@ export const createAgentsSlice: StateCreator<AppStore, [], [], AgentsSlice> = (s
           }
         }
 
-        for (const stdName of ['IDENTITY.md', 'AGENTS.md', 'SOUL.md', 'USER.md', 'TOOLS.md', 'MEMORY.md', 'HEARTBEAT.md']) {
+        for (const stdName of PRIORITY_DOC_FILES) {
           if (!filesMap.has(stdName)) {
             filesMap.set(stdName, { name: stdName, missing: true });
           }
