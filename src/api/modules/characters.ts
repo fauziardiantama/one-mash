@@ -1,5 +1,14 @@
 import { apiRequest, apiUploadMultipart } from '../httpClient';
 
+export interface CharacterFirstMessageRecord {
+  id: number;
+  agentId: string;
+  sortOrder: number;
+  isPrimary: boolean;
+  message: string;
+  createdAt: number;
+}
+
 export interface ImportedCharacterRecord {
   agentId: string;
   characterName: string;
@@ -9,6 +18,7 @@ export interface ImportedCharacterRecord {
   characterVersion?: string | null;
   hasProfilePic?: boolean;
   profilePicUrl?: string | null;
+  firstMessages?: CharacterFirstMessageRecord[];
   createdAt?: number;
   avatarUrl?: string;
   description?: string;
@@ -56,6 +66,16 @@ export function listCharacters(): Promise<{ characters: ImportedCharacterRecord[
 
 export function getCharacter(agentId: string): Promise<ImportedCharacterRecord> {
   return apiRequest<ImportedCharacterRecord>(`/characters/${encodeURIComponent(agentId)}`);
+}
+
+export function injectCharacterFirstMessage(
+  agentId: string,
+  sessionKey: string,
+): Promise<{ injected: boolean; agentId: string; sessionKey: string; reason?: string }> {
+  return apiRequest(`/characters/${encodeURIComponent(agentId)}/first-message/inject`, {
+    method: 'POST',
+    body: { sessionKey },
+  });
 }
 
 export function deleteCharacter(agentId: string): Promise<{ deleted: boolean }> {

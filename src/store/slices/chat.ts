@@ -8,6 +8,7 @@ import {
   type OpenClawChatEvent,
   type PostGroupMessageResponse,
 } from '../../api';
+import { injectCharacterFirstMessage } from '../../api/modules/characters';
 import type { AppStore, ChatMessage, ChatSlice, SessionSummary, ToolActivityItem } from '../types';
 
 let wsBound = false;
@@ -72,6 +73,19 @@ function resolveDefaultSessionKey(agentId: string, state: AppStore): string {
   const existing = state.chat.sessions.find((s) => s.agentId === agentId && !isHiddenSystemSessionKey(s.key));
   if (existing) return existing.key;
   return `agent:${agentId}:chat-${Date.now()}`;
+}
+
+async function maybeInjectCharacterFirstMessage(
+  agentId: string,
+  sessionKey: string,
+  state: AppStore,
+): Promise<void> {
+  const agent = state.agents.list.find((a) => a.id === agentId);
+  const isCharacter =
+    Boolean(agent?.isCharacter) ||
+    state.agents.characters.some((c) => c.agentId === agentId);
+  if (!isCharacter) return;
+  await injectCharacterFirstMessage(agentId, sessionKey).catch(() => {});
 }
 
 interface OpenClawHistoryMsg {
@@ -418,7 +432,13 @@ export const createChatSlice: StateCreator<AppStore, [], [], ChatSlice> = (set, 
       stopDirectSync();
       get().chat.initWsBindings();
       const agentId = (targetAgentId || get().agents.activeAgentId || 'main').trim();
-      const sessionKey = explicitSessionKey || resolveDefaultSessionKey(agentId, get());
+      const preState = get();
+      const sessionKey = explicitSessionKey || resolveDefaultSessionKey(agentId, preState);
+      const isFreshFallbackSession =
+        !explicitSessionKey &&
+        agentId !== 'main' &&
+        preState.chat.mainSessionKeys[agentId] !== sessionKey &&
+        !preState.chat.sessions.some((s) => s.key === sessionKey);
       const rememberedKey =
         agentId === 'main'
           ? MAIN_CHAT_SESSION_KEY
@@ -449,6 +469,10 @@ export const createChatSlice: StateCreator<AppStore, [], [], ChatSlice> = (set, 
 
       try {
         await openclawWs.connect();
+        if (isFreshFallbackSession) {
+          await openclawWs.call('sessions.create', { key: sessionKey, agentId }).catch(() => {});
+          await maybeInjectCharacterFirstMessage(agentId, sessionKey, get());
+        }
         await openclawWs.call('sessions.messages.subscribe', { key: sessionKey, agentId }).catch(() => {});
         const stillActive = await syncDirectHistory(agentId, sessionKey);
         if (stillActive) {
@@ -602,6 +626,7 @@ export const createChatSlice: StateCreator<AppStore, [], [], ChatSlice> = (set, 
         },
       }));
       await openclawWs.call('sessions.create', { key: newKey, agentId }).catch(() => {});
+      await maybeInjectCharacterFirstMessage(agentId, newKey, get());
       await get().chat.openDirectChat(agentId, newKey);
       get().chat.loadSessions().catch(() => {});
     },
