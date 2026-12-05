@@ -36,7 +36,7 @@ export default function SettingsScreen() {
           <GroupedRow
             icon="cpu"
             label="OpenClaw Providers"
-            subtitle="Built-in OAuth, Copilot, API Key, & Custom"
+            subtitle="Model, OAuth, API Key, & Custom Endpoint"
             onPress={() => router.push('/settings/openclaw-providers')}
           />
           <GroupedRow

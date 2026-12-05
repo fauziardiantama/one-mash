@@ -110,7 +110,7 @@ export default function OpenClawProvidersScreen() {
         </TouchableOpacity>
 
         <AppButton
-          label="+ Tambah Provider (Built-in / Copilot / Custom)"
+          label="+ Tambah Provider"
           variant="magenta"
           loading={loading}
           onPress={() => setAddSheetOpen(true)}
