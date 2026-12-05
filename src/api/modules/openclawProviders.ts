@@ -129,39 +129,49 @@ export function getModelsAuthStatus(): Promise<OpenClawAuthStatusPayload> {
   return openclawWs.call('models.authStatus', {});
 }
 
-export function setProviderApiKey(provider: string, apiKey: string): Promise<unknown> {
-  return openclawWs.call('models.authSetApiKey', { provider, apiKey });
+export function setProviderApiKey(
+  provider: string,
+  apiKey: string,
+  agentId = 'main',
+): Promise<unknown> {
+  return openclawWs.call('models.authSetApiKey', { provider, apiKey, agentId });
 }
 
-export function refreshProviderAuth(provider: string): Promise<unknown> {
-  return openclawWs.call('models.authRefresh', { provider });
+export function refreshProviderAuth(provider: string, agentId = 'main'): Promise<unknown> {
+  return openclawWs.call('models.authRefresh', { provider, agentId });
 }
 
-export function logoutProviderAuth(provider: string, profileId?: string): Promise<unknown> {
+export function logoutProviderAuth(
+  provider: string,
+  profileId?: string,
+  agentId = 'main',
+): Promise<unknown> {
   return openclawWs.call('models.authLogout', {
     provider,
+    agentId,
     ...(profileId ? { profileId } : {}),
   });
 }
 
 export function probeProviderModel(
   provider: string,
+  agentId = 'main',
   timeoutMs = 15_000,
 ): Promise<Record<string, unknown>> {
-  return openclawWs.call('models.probe', { provider, timeoutMs }, 25_000);
+  return openclawWs.call('models.probe', { provider, agentId, timeoutMs }, 25_000);
 }
 
 export function startProviderAuthLogin(
   sessionId: string,
   authChoice: string,
-  agentId?: string,
+  agentId = 'main',
 ): Promise<OpenClawWizardNextResult> {
   return openclawWs.call<OpenClawWizardNextResult>(
     'models.authLogin',
     {
       sessionId,
       authChoice,
-      ...(agentId ? { agentId } : {}),
+      agentId,
     },
     30_000,
   );

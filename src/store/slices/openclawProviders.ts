@@ -142,24 +142,29 @@ export const createOpenClawProvidersSlice: StateCreator<
     },
 
     setApiKey: async (provider: string, apiKey: string) => {
-      await setProviderApiKey(provider, apiKey);
+      const agentId = get().agents.activeAgentId || 'main';
+      await setProviderApiKey(provider, apiKey, agentId);
       await get().openclawProviders.loadAll();
     },
 
     refreshAuth: async (provider: string) => {
-      await refreshProviderAuth(provider);
+      const agentId = get().agents.activeAgentId || 'main';
+      await refreshProviderAuth(provider, agentId);
       await get().openclawProviders.loadAll();
     },
 
     logoutAuth: async (provider: string, profileId?: string) => {
-      await logoutProviderAuth(provider, profileId);
+      const agentId = get().agents.activeAgentId || 'main';
+      await logoutProviderAuth(provider, profileId, agentId);
       await get().openclawProviders.loadAll();
     },
 
-    probeProvider: (provider: string) => probeProviderModel(provider),
+    probeProvider: (provider: string) =>
+      probeProviderModel(provider, get().agents.activeAgentId || 'main'),
 
     startAuthLogin: async (authChoice: string, title?: string) => {
       const sessionId = createWizardSessionId();
+      const agentId = get().agents.activeAgentId || 'main';
       set((s) => ({
         openclawProviders: {
           ...s.openclawProviders,
@@ -174,7 +179,7 @@ export const createOpenClawProvidersSlice: StateCreator<
         },
       }));
       try {
-        const startRes = await startProviderAuthLogin(sessionId, authChoice);
+        const startRes = await startProviderAuthLogin(sessionId, authChoice, agentId);
         const first =
           startRes?.step || startRes?.done ? startRes : await nextAuthWizardStep(sessionId);
         set((s) => ({
