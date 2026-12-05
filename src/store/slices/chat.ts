@@ -40,7 +40,7 @@ function mapGroupHistory(groupId: string, history: GroupMessageItem[] = []): Cha
   }));
 }
 
-export const MAIN_CHAT_SESSION_KEY = 'agent:main:main-chat';
+export const MAIN_CHAT_SESSION_KEY = 'agent:main:main';
 export const NOTIFICATION_HISTORY_SESSION_KEY = 'agent:main:notification-history';
 
 export function extractSessionIdSuffix(key: string): string {
@@ -54,12 +54,17 @@ export function isHiddenSystemSessionKey(key: string): boolean {
   const normalized = key.trim().toLowerCase();
   const suffix = extractSessionIdSuffix(normalized);
   return (
+    suffix === 'main' ||
     suffix === 'main-chat' ||
-    normalized === 'agent:main:main' ||
     suffix === 'notification-history' ||
     suffix === 'notifications' ||
     suffix.startsWith('group-') ||
-    suffix.startsWith('group:')
+    suffix.startsWith('group:') ||
+    suffix.startsWith('cron:') ||
+    suffix.startsWith('subagent:') ||
+    suffix.startsWith('hook:') ||
+    suffix.startsWith('acp:') ||
+    suffix.startsWith('run:')
   );
 }
 
@@ -567,33 +572,48 @@ export const createChatSlice: StateCreator<AppStore, [], [], ChatSlice> = (set, 
             model?: string;
             modelProvider?: string;
             modelOverrideSource?: string | null;
+            isMain?: boolean;
+            isBackground?: boolean;
+            classification?: string;
+            createdVia?: string;
           }>;
         }>('sessions.list', { limit: 100 });
 
         const raw = Array.isArray(res?.sessions) ? res.sessions : [];
-        const allParsed: SessionSummary[] = raw
+        const allParsed = raw
           .map((s) => {
             const key = s.key || s.sessionKey || '';
             const parts = key.split(':');
             const agentId = parts[1] || 'main';
             const title = s.label || extractSessionIdSuffix(key) || key;
+            const isOpenClawSystem =
+              isHiddenSystemSessionKey(key) ||
+              Boolean(s.isMain) ||
+              Boolean(s.isBackground) ||
+              (typeof s.classification === 'string' && s.classification !== 'direct') ||
+              (typeof s.createdVia === 'string' && s.createdVia !== 'operator');
             return {
-              key,
-              agentId,
-              title,
-              label: s.label,
-              createdAt: s.createdAt,
-              updatedAt: s.updatedAt,
-              model: s.model,
-              modelProvider: s.modelProvider,
-              modelOverrideSource: s.modelOverrideSource,
+              summary: {
+                key,
+                agentId,
+                title,
+                label: s.label,
+                createdAt: s.createdAt,
+                updatedAt: s.updatedAt,
+                model: s.model,
+                modelProvider: s.modelProvider,
+                modelOverrideSource: s.modelOverrideSource,
+              } satisfies SessionSummary,
+              isOpenClawSystem,
             };
           })
-          .filter((s) => Boolean(s.key));
+          .filter((item) => Boolean(item.summary.key));
 
         const activeKey = get().chat.activeSessionKey;
-        const activeMeta = allParsed.find((s) => s.key === activeKey);
-        const sessions = allParsed.filter((s) => !isHiddenSystemSessionKey(s.key));
+        const activeMeta = allParsed.find((item) => item.summary.key === activeKey)?.summary;
+        const sessions = allParsed
+          .filter((item) => !item.isOpenClawSystem)
+          .map((item) => item.summary);
 
         set((state) => {
           const resolvedModel = activeMeta?.model

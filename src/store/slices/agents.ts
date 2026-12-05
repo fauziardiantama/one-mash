@@ -371,7 +371,7 @@ export const createAgentsSlice: StateCreator<AppStore, [], [], AgentsSlice> = (s
 
         const toolsCatalog = catalogRes.status === 'fulfilled' ? catalogRes.value : null;
         const liveSessionKey =
-          agentSessions[0]?.key || (agentId === 'main' ? 'agent:main:main-chat' : undefined);
+          agentSessions[0]?.key || (agentId === 'main' ? 'agent:main:main' : undefined);
         let effectiveTools: AgentEffectiveTools | null = null;
         if (liveSessionKey) {
           try {

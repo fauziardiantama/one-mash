@@ -4,7 +4,7 @@ import { useKeyboardHandler } from 'react-native-keyboard-controller';
 import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../store';
-import { isHiddenSystemSessionKey } from '../../store/slices/chat';
+import { MAIN_CHAT_SESSION_KEY, isHiddenSystemSessionKey } from '../../store/slices/chat';
 import type { SessionSummary } from '../../store/types';
 import { COLORS, FONTS, LAYOUT, RADII, SPACING } from '../../theme';
 import AgentAvatar from '../ui/AgentAvatar';
@@ -27,8 +27,6 @@ interface SidebarProps {
   onSettingsPress: () => void;
   onSelectChat: () => void;
 }
-
-const MAIN_CHAT_KEY = 'agent:main:main-chat';
 
 export default function Sidebar({ onSettingsPress, onSelectChat }: SidebarProps) {
   const insets = useSafeAreaInsets();
@@ -92,7 +90,7 @@ export default function Sidebar({ onSettingsPress, onSelectChat }: SidebarProps)
     return s.title.toLowerCase().includes(normalizedQuery) || s.agentId.toLowerCase().includes(normalizedQuery);
   });
 
-  const isMainSelected = mode === 'direct' && activeSessionKey === MAIN_CHAT_KEY;
+  const isMainSelected = mode === 'direct' && activeSessionKey === MAIN_CHAT_SESSION_KEY;
 
   return (
     <View style={styles.sidebar}>
@@ -123,7 +121,7 @@ export default function Sidebar({ onSettingsPress, onSelectChat }: SidebarProps)
                     style={[styles.tabRow, selected && styles.tabRowActive]}
                     onPress={() => {
                       if (isMainTab) {
-                        openDirectChat('main', MAIN_CHAT_KEY);
+                        openDirectChat('main', MAIN_CHAT_SESSION_KEY);
                         onSelectChat();
                       }
                     }}>
