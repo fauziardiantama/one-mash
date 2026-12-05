@@ -6,12 +6,7 @@ import type {
   ModalStatus,
   NotificationConfigState,
   NotificationRecord,
-  OpenClawAuthProviderStatus,
   OpenClawBootstrapStatus,
-  OpenClawCatalogModel,
-  OpenClawCustomProviderConfig,
-  OpenClawProviderCapability,
-  OpenClawWizardStep,
   ParsedCardPreview,
   ProfilePicMeta,
   WsConnectionStatus,
@@ -356,48 +351,10 @@ export interface SettingsSlice {
   };
 }
 
-export interface OpenClawProvidersSlice {
-  openclawProviders: {
-    configHash: string | null;
-    customProviders: Record<string, OpenClawCustomProviderConfig>;
-    defaultPrimaryModel: string;
-    defaultFallbacks: string[];
-    catalogModels: OpenClawCatalogModel[];
-    authProviders: OpenClawAuthProviderStatus[];
-    providerCapabilities: OpenClawProviderCapability[];
-    loading: boolean;
-    saving: boolean;
-    error: string | null;
-    wizard: {
-      active: boolean;
-      sessionId: string | null;
-      authChoice: string | null;
-      title: string | null;
-      step: OpenClawWizardStep | null;
-      done: boolean;
-      status: string | null;
-      error: string | null;
-      busy: boolean;
-    };
-    loadAll: () => Promise<void>;
-    upsertCustomProvider: (providerId: string, config: OpenClawCustomProviderConfig) => Promise<void>;
-    deleteCustomProvider: (providerId: string) => Promise<void>;
-    setDefaultModel: (primary: string, fallbacks: string[]) => Promise<void>;
-    setApiKey: (provider: string, apiKey: string) => Promise<void>;
-    refreshAuth: (provider: string) => Promise<void>;
-    logoutAuth: (provider: string, profileId?: string) => Promise<void>;
-    probeProvider: (provider: string) => Promise<Record<string, unknown>>;
-    startAuthLogin: (authChoice: string, title?: string) => Promise<void>;
-    advanceWizard: (answer?: { stepId: string; value?: unknown }) => Promise<void>;
-    cancelWizard: () => Promise<void>;
-  };
-}
-
 export type AppStore = ConnectionSlice &
   AgentsSlice &
   ChatSlice &
   ProvidersSlice &
-  OpenClawProvidersSlice &
   GroupsSlice &
   NotificationsSlice &
   SettingsSlice;
