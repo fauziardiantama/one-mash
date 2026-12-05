@@ -6,7 +6,6 @@ import { createChatSlice } from './slices/chat';
 import { createConnectionSlice } from './slices/connection';
 import { createGroupsSlice } from './slices/groups';
 import { createNotificationsSlice } from './slices/notifications';
-import { createOpenClawProvidersSlice } from './slices/openclawProviders';
 import { createProvidersSlice } from './slices/providers';
 import { createSettingsSlice } from './slices/settings';
 import type { AppStore } from './types';
@@ -20,7 +19,6 @@ export const useStore = create<AppStore>()(
       ...createAgentsSlice(...a),
       ...createChatSlice(...a),
       ...createProvidersSlice(...a),
-      ...createOpenClawProvidersSlice(...a),
       ...createGroupsSlice(...a),
       ...createNotificationsSlice(...a),
       ...createSettingsSlice(...a),
