@@ -7,6 +7,7 @@ import FloatingHeader from '../../components/ui/FloatingHeader';
 import Icon from '../../components/ui/Icon';
 import InTreeBottomSheet from '../../components/ui/InTreeBottomSheet';
 import ScreenShell from '../../components/ui/ScreenShell';
+import type { GroupRecord } from '../../api';
 import { useStore } from '../../store';
 import { COLORS, FONTS, LAYOUT, RADII, SPACING } from '../../theme';
 
@@ -15,12 +16,18 @@ export default function GroupsSettingsScreen() {
   const [headerHeight, setHeaderHeight] = useState<number>(LAYOUT.headerDefaultHeight);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [groupName, setGroupName] = useState('');
+  const [groupPrompt, setGroupPrompt] = useState('');
   const [selectedMembers, setSelectedMembers] = useState<string[]>(['main']);
   const [creating, setCreating] = useState(false);
+  const [editingGroup, setEditingGroup] = useState<GroupRecord | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editPrompt, setEditPrompt] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const groups = useStore((s) => s.groups.list);
   const loadGroups = useStore((s) => s.groups.loadGroups);
   const createGroup = useStore((s) => s.groups.createGroup);
+  const updateGroup = useStore((s) => s.groups.updateGroup);
   const deleteGroup = useStore((s) => s.groups.deleteGroup);
   const agents = useStore((s) => s.agents.list);
   const loadAgents = useStore((s) => s.agents.loadAgents);
@@ -66,8 +73,9 @@ export default function GroupsSettingsScreen() {
     }
     setCreating(true);
     try {
-      const grp = await createGroup(groupName.trim(), selectedMembers);
+      const grp = await createGroup(groupName.trim(), selectedMembers, groupPrompt);
       setGroupName('');
+      setGroupPrompt('');
       setSheetOpen(false);
       await openGroupChat(grp.id);
       router.replace('/chat');
@@ -75,6 +83,32 @@ export default function GroupsSettingsScreen() {
       Alert.alert('Gagal Membuat Grup', err instanceof Error ? err.message : String(err));
     } finally {
       setCreating(false);
+    }
+  };
+
+  const openEditSheet = (grp: GroupRecord) => {
+    setEditingGroup(grp);
+    setEditName(grp.name);
+    setEditPrompt(grp.groupPrompt ?? '');
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingGroup) return;
+    if (!editName.trim() || !editPrompt.trim()) {
+      Alert.alert('Input Kurang', 'Nama grup dan prompt grup tidak boleh kosong.');
+      return;
+    }
+    setSavingEdit(true);
+    try {
+      await updateGroup(editingGroup.id, {
+        name: editName.trim(),
+        groupPrompt: editPrompt.trim(),
+      });
+      setEditingGroup(null);
+    } catch (err: unknown) {
+      Alert.alert('Gagal Menyimpan', err instanceof Error ? err.message : String(err));
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -105,6 +139,11 @@ export default function GroupsSettingsScreen() {
                 <Text style={styles.name}>{grp.name}</Text>
                 <Text style={styles.meta}>Anggota: {grp.members.join(', ')}</Text>
               </View>
+              <TouchableOpacity
+                style={styles.actionBtn}
+                onPress={() => openEditSheet(grp)}>
+                <Icon name="edit-2" size={18} color={COLORS.textSecondary} />
+              </TouchableOpacity>
               <TouchableOpacity
                 style={styles.trashBtn}
                 onPress={() => handleConfirmDelete(grp.id, grp.name)}>
@@ -147,7 +186,40 @@ export default function GroupsSettingsScreen() {
             })}
           </View>
         </ScrollView>
+        <AppInput
+          label="Prompt Grup (Opsional)"
+          variant="mono"
+          multiline
+          numberOfLines={4}
+          style={styles.promptInput}
+          value={groupPrompt}
+          onChangeText={setGroupPrompt}
+          placeholder="Kosongkan untuk template default..."
+          hint="Placeholder: {{groupName}}, {{selfLabel}}, {{participants}}"
+        />
         <AppButton label="Buat & Buka Obrolan" variant="magenta" loading={creating} onPress={handleCreate} />
+      </InTreeBottomSheet>
+
+      <InTreeBottomSheet visible={editingGroup !== null} onClose={() => setEditingGroup(null)}>
+        <Text style={styles.sheetTitle}>Edit Grup</Text>
+        <AppInput
+          label="Nama Grup"
+          variant="card"
+          value={editName}
+          onChangeText={setEditName}
+          placeholder="Diskusi Tim"
+        />
+        <AppInput
+          label="Prompt Grup"
+          variant="mono"
+          multiline
+          numberOfLines={6}
+          style={styles.editPromptInput}
+          value={editPrompt}
+          onChangeText={setEditPrompt}
+          hint="Placeholder: {{groupName}}, {{selfLabel}}, {{participants}}"
+        />
+        <AppButton label="Simpan Perubahan" variant="magenta" loading={savingEdit} onPress={handleSaveEdit} />
       </InTreeBottomSheet>
     </ScreenShell>
   );
@@ -167,7 +239,10 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
   infoCol: { flex: 1, marginLeft: SPACING.md },
+  actionBtn: { padding: SPACING.xs, marginRight: SPACING.xs },
   trashBtn: { padding: SPACING.xs, marginRight: SPACING.xs },
+  promptInput: { minHeight: 88, maxHeight: 140 },
+  editPromptInput: { minHeight: 132, maxHeight: 220 },
   name: { color: COLORS.textPrimary, fontSize: 16, fontFamily: FONTS.bold },
   meta: { color: COLORS.textMuted, fontSize: 12, fontFamily: FONTS.regular, marginTop: 2 },
   sheetTitle: { color: COLORS.textPrimary, fontSize: 20, fontFamily: FONTS.bold, marginBottom: SPACING.md },

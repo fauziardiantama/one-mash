@@ -5,6 +5,7 @@ export interface GroupRecord {
   sessionId?: string;
   name: string;
   members: string[];
+  groupPrompt?: string;
   createdAt?: number;
 }
 
@@ -12,10 +13,29 @@ export function listGroups(): Promise<GroupRecord[] | { groups: GroupRecord[] }>
   return apiRequest('/groups');
 }
 
-export function createGroup(name: string, members: string[]): Promise<GroupRecord> {
+export function createGroup(
+  name: string,
+  members: string[],
+  groupPrompt?: string,
+): Promise<GroupRecord> {
+  const body: { name: string; members: string[]; groupPrompt?: string } = { name, members };
+  const trimmedPrompt = groupPrompt?.trim();
+  if (trimmedPrompt) {
+    body.groupPrompt = trimmedPrompt;
+  }
   return apiRequest<GroupRecord>('/groups', {
     method: 'POST',
-    body: { name, members },
+    body,
+  });
+}
+
+export function updateGroup(
+  id: string,
+  patch: { name?: string; groupPrompt?: string },
+): Promise<GroupRecord> {
+  return apiRequest<GroupRecord>(`/groups/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: patch,
   });
 }
 

@@ -322,7 +322,8 @@ export interface GroupsSlice {
     loading: boolean;
     error: string | null;
     loadGroups: () => Promise<void>;
-    createGroup: (name: string, members: string[]) => Promise<GroupRecord>;
+    createGroup: (name: string, members: string[], groupPrompt?: string) => Promise<GroupRecord>;
+    updateGroup: (id: string, patch: { name?: string; groupPrompt?: string }) => Promise<GroupRecord>;
     deleteGroup: (id: string) => Promise<void>;
   };
 }

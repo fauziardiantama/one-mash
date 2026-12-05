@@ -1,5 +1,10 @@
 import { StateCreator } from 'zustand';
-import { createGroup as apiCreateGroup, deleteGroup as apiDeleteGroup, listGroups } from '../../api';
+import {
+  createGroup as apiCreateGroup,
+  deleteGroup as apiDeleteGroup,
+  listGroups,
+  updateGroup as apiUpdateGroup,
+} from '../../api';
 import type { AppStore, GroupsSlice } from '../types';
 
 export const createGroupsSlice: StateCreator<AppStore, [], [], GroupsSlice> = (set) => ({
@@ -20,12 +25,23 @@ export const createGroupsSlice: StateCreator<AppStore, [], [], GroupsSlice> = (s
       }
     },
 
-    createGroup: async (name, members) => {
-      const created = await apiCreateGroup(name, members);
+    createGroup: async (name, members, groupPrompt) => {
+      const created = await apiCreateGroup(name, members, groupPrompt);
       set((s) => ({
         groups: { ...s.groups, list: [created, ...s.groups.list] },
       }));
       return created;
+    },
+
+    updateGroup: async (id, patch) => {
+      const updated = await apiUpdateGroup(id, patch);
+      set((s) => ({
+        groups: {
+          ...s.groups,
+          list: s.groups.list.map((g) => (g.id === id ? updated : g)),
+        },
+      }));
+      return updated;
     },
 
     deleteGroup: async (id) => {
