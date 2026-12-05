@@ -3,6 +3,7 @@ export { openclawWs, type WsConnectionStatus, type OpenClawChatEvent } from './o
 export { notificationsWs, type NotificationSocketEvent } from './notificationsWs';
 export * from './modules/system';
 export * from './modules/providers';
+export * from './modules/openclawProviders';
 export * from './modules/agents';
 export * from './modules/characters';
 export * from './modules/groups';
