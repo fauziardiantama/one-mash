@@ -6,9 +6,12 @@ import { COLORS, FONTS, RADII, SPACING } from '../../theme';
 import AppButton from '../ui/AppButton';
 import AppInput from '../ui/AppInput';
 import Icon from '../ui/Icon';
-import OpenClawPluginSheet from './OpenClawPluginSheet';
 
-export default function OpenClawPluginsSection() {
+interface Props {
+  onSelectPlugin: (plugin: OpenClawPluginRecord) => void;
+}
+
+export default function OpenClawPluginsSection({ onSelectPlugin }: Props) {
   const plugins = useStore((s) => s.openclawProviders.plugins);
   const pluginEntries = useStore((s) => s.openclawProviders.pluginEntries);
   const installPlugin = useStore((s) => s.openclawProviders.installPlugin);
@@ -19,7 +22,6 @@ export default function OpenClawPluginsSection() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showCatalog, setShowCatalog] = useState(false);
   const [installing, setInstalling] = useState(false);
-  const [selectedPlugin, setSelectedPlugin] = useState<OpenClawPluginRecord | null>(null);
 
   const visiblePlugins = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -125,7 +127,7 @@ export default function OpenClawPluginsSection() {
             key={pl.id}
             style={styles.card}
             activeOpacity={0.75}
-            onPress={() => setSelectedPlugin(pl)}>
+            onPress={() => onSelectPlugin(pl)}>
             <Icon name="layers" size={18} color={enabled ? COLORS.statusSuccess : COLORS.textMuted} />
             <View style={styles.info}>
               <Text style={styles.name}>{pl.name || pl.id}</Text>
@@ -137,13 +139,6 @@ export default function OpenClawPluginsSection() {
           </TouchableOpacity>
         );
       })}
-
-      <OpenClawPluginSheet
-        visible={selectedPlugin !== null}
-        plugin={selectedPlugin}
-        entryConfig={selectedPlugin ? pluginEntries[selectedPlugin.id] : undefined}
-        onClose={() => setSelectedPlugin(null)}
-      />
     </View>
   );
 }

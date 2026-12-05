@@ -1,39 +1,16 @@
-import { useState } from 'react';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useStore } from '../../store';
 import { COLORS, FONTS, RADII, SPACING } from '../../theme';
 import AppButton from '../ui/AppButton';
-import AppInput from '../ui/AppInput';
 import Icon from '../ui/Icon';
-import InTreeBottomSheet from '../ui/InTreeBottomSheet';
 
-export default function OpenClawSecretsSection() {
+interface Props {
+  onOpenAdd: () => void;
+}
+
+export default function OpenClawSecretsSection({ onOpenAdd }: Props) {
   const secrets = useStore((s) => s.openclawProviders.secrets);
-  const setSecret = useStore((s) => s.openclawProviders.setSecret);
   const deleteSecret = useStore((s) => s.openclawProviders.deleteSecret);
-
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [secretName, setSecretName] = useState('');
-  const [secretValue, setSecretValue] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  const handleSave = async () => {
-    if (!secretName.trim() || !secretValue.trim()) {
-      Alert.alert('Input Kurang', 'Nama dan nilai secret wajib diisi.');
-      return;
-    }
-    setSaving(true);
-    try {
-      await setSecret(secretName.trim(), secretValue.trim());
-      setSecretName('');
-      setSecretValue('');
-      setSheetOpen(false);
-    } catch (err: unknown) {
-      Alert.alert('Gagal Menyimpan Secret', err instanceof Error ? err.message : String(err));
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const handleDelete = (name: string) => {
     Alert.alert('Hapus Secret', `Hapus secret "${name}" dari OpenClaw store?`, [
@@ -57,7 +34,7 @@ export default function OpenClawSecretsSection() {
       <AppButton
         label="Tambah / Perbarui Secret"
         variant="magenta"
-        onPress={() => setSheetOpen(true)}
+        onPress={onOpenAdd}
         style={styles.addBtn}
       />
 
@@ -79,28 +56,6 @@ export default function OpenClawSecretsSection() {
           </View>
         ))
       )}
-
-      <InTreeBottomSheet visible={sheetOpen} onClose={() => setSheetOpen(false)}>
-        <Text style={styles.sheetTitle}>Simpan Secret OpenClaw</Text>
-        <AppInput
-          label="Nama Secret"
-          variant="card"
-          value={secretName}
-          onChangeText={setSecretName}
-          placeholder="OPENROUTER_API_KEY"
-          autoCapitalize="characters"
-        />
-        <AppInput
-          label="Nilai Secret"
-          variant="card"
-          value={secretValue}
-          onChangeText={setSecretValue}
-          placeholder="sk-..."
-          secureTextEntry
-          autoCapitalize="none"
-        />
-        <AppButton label="Simpan Secret" variant="magenta" loading={saving} onPress={handleSave} />
-      </InTreeBottomSheet>
     </View>
   );
 }
@@ -120,5 +75,4 @@ const styles = StyleSheet.create({
   name: { color: COLORS.textPrimary, fontSize: 15, fontFamily: FONTS.bold },
   meta: { color: COLORS.textMuted, fontSize: 12, fontFamily: FONTS.regular, marginTop: 2 },
   delBtn: { padding: SPACING.xs },
-  sheetTitle: { color: COLORS.textPrimary, fontSize: 19, fontFamily: FONTS.bold, marginBottom: SPACING.md },
 });

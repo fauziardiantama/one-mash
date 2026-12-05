@@ -1,8 +1,11 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import type { OpenClawPluginRecord } from '../../api';
+import OpenClawPluginSheet from '../../components/settings/OpenClawPluginSheet';
 import OpenClawPluginsSection from '../../components/settings/OpenClawPluginsSection';
 import OpenClawProviderSheet from '../../components/settings/OpenClawProviderSheet';
+import OpenClawSecretSheet from '../../components/settings/OpenClawSecretSheet';
 import OpenClawSecretsSection from '../../components/settings/OpenClawSecretsSection';
 import AppButton from '../../components/ui/AppButton';
 import AppInput from '../../components/ui/AppInput';
@@ -24,8 +27,11 @@ export default function OpenClawProvidersScreen() {
   const [apiKeyTarget, setApiKeyTarget] = useState<string | null>(null);
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [defaultSheetOpen, setDefaultSheetOpen] = useState(false);
+  const [selectedPlugin, setSelectedPlugin] = useState<OpenClawPluginRecord | null>(null);
+  const [secretSheetOpen, setSecretSheetOpen] = useState(false);
 
   const customProviders = useStore((s) => s.openclawProviders.customProviders);
+  const pluginEntries = useStore((s) => s.openclawProviders.pluginEntries);
   const authProviders = useStore((s) => s.openclawProviders.authProviders);
   const catalogModels = useStore((s) => s.openclawProviders.catalogModels);
   const defaultPrimary = useStore((s) => s.openclawProviders.defaultPrimaryModel);
@@ -171,8 +177,8 @@ export default function OpenClawProvidersScreen() {
           </View>
         ) : null}
 
-        {tab === 'plugins' ? <OpenClawPluginsSection /> : null}
-        {tab === 'secrets' ? <OpenClawSecretsSection /> : null}
+        {tab === 'plugins' ? <OpenClawPluginsSection onSelectPlugin={setSelectedPlugin} /> : null}
+        {tab === 'secrets' ? <OpenClawSecretsSection onOpenAdd={() => setSecretSheetOpen(true)} /> : null}
       </ScrollView>
 
       <FloatingHeader
@@ -187,6 +193,18 @@ export default function OpenClawProvidersScreen() {
         editingId={editingProviderId}
         initialConfig={editingProviderId ? customProviders[editingProviderId] : undefined}
         onClose={() => setProviderSheetOpen(false)}
+      />
+
+      <OpenClawPluginSheet
+        visible={selectedPlugin !== null}
+        plugin={selectedPlugin}
+        entryConfig={selectedPlugin ? pluginEntries[selectedPlugin.id] : undefined}
+        onClose={() => setSelectedPlugin(null)}
+      />
+
+      <OpenClawSecretSheet
+        visible={secretSheetOpen}
+        onClose={() => setSecretSheetOpen(false)}
       />
 
       <InTreeBottomSheet visible={apiKeyTarget !== null} onClose={() => setApiKeyTarget(null)}>
