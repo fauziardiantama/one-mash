@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { OpenClawEndpointProviderConfig, OpenClawModelSpec } from '../../api';
 import { useStore } from '../../store';
-import { COLORS, FONTS, RADII, SPACING } from '../../theme';
+import { COLORS, FONTS, SPACING } from '../../theme';
 import AppButton from '../ui/AppButton';
 import AppInput from '../ui/AppInput';
+import ChipSelector from '../ui/ChipSelector';
 import InTreeBottomSheet from '../ui/InTreeBottomSheet';
 
 const REDACTED_SENTINEL = '__OPENCLAW_REDACTED__';
@@ -178,20 +179,13 @@ export default function EndpointProviderSheet({
           placeholder="mis. ollama, openrouter, deepseek"
           autoCapitalize="none"
         />
-        <Text style={styles.label}>API Dialect</Text>
-        <View style={styles.chipRow}>
-          {API_FORMATS.map((fmt) => {
-            const active = apiType === fmt;
-            return (
-              <TouchableOpacity
-                key={fmt}
-                style={[styles.chip, active && styles.chipActive]}
-                onPress={() => setApiType(fmt)}>
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>{fmt}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        <ChipSelector
+          label="API Dialect"
+          options={API_FORMATS.map((fmt) => ({ value: fmt, text: fmt }))}
+          selected={apiType}
+          onSelect={setApiType}
+          wrap
+        />
         <AppInput
           label="Base URL"
           variant="card"
@@ -239,12 +233,6 @@ export default function EndpointProviderSheet({
 const styles = StyleSheet.create({
   scroll: { maxHeight: 520 },
   title: { color: COLORS.textPrimary, fontSize: 19, fontFamily: FONTS.bold, marginBottom: SPACING.md },
-  label: { color: COLORS.textMuted, fontSize: 13, fontFamily: FONTS.bold, marginBottom: 6, marginLeft: 4 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs, marginBottom: SPACING.md },
-  chip: { backgroundColor: COLORS.surfaceElevated, borderRadius: RADII.pill, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs },
-  chipActive: { backgroundColor: COLORS.brandMagenta },
-  chipText: { color: COLORS.textMuted, fontSize: 12, fontFamily: FONTS.medium },
-  chipTextActive: { color: COLORS.textPrimary },
   monoArea: { minHeight: 88, maxHeight: 140 },
   actionRow: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm },
   halfBtn: { flex: 1 },

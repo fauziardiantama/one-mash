@@ -1,44 +1,18 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { AgentConfigUpdateInput, AgentDetailData, AgentSummary, ModelOption } from '../../store/types';
 import { COLORS, FONTS, RADII, SPACING } from '../../theme';
 import AppButton from '../ui/AppButton';
 import AppInput from '../ui/AppInput';
+import ChipSelector from '../ui/ChipSelector';
+import ModelPickerModal from '../ui/ModelPickerModal';
+import SelectorButton from '../ui/SelectorButton';
 
 const THINKING_LEVELS = ['', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'adaptive'];
 const VERBOSE_LEVELS = ['', 'off', 'on', 'full'];
 const REASONING_LEVELS = ['', 'off', 'on', 'stream'];
 const TYPING_MODES = ['', 'never', 'instant', 'thinking', 'message'];
 const DELEGATION_MODES = ['', 'prefer', 'suggest'];
-
-interface ChipSelectorProps {
-  label: string;
-  options: Array<{ value: string; text: string }>;
-  selected: string;
-  onSelect: (val: string) => void;
-}
-
-function ChipSelector({ label, options, selected, onSelect }: ChipSelectorProps) {
-  return (
-    <View style={styles.fieldGroup}>
-      <Text style={styles.fieldLabel}>{label}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll}>
-        {options.map((opt) => {
-          const active = selected === opt.value;
-          return (
-            <TouchableOpacity
-              key={opt.value || '__default'}
-              activeOpacity={0.75}
-              style={[styles.chip, active && styles.chipActive]}
-              onPress={() => onSelect(opt.value)}>
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>{opt.text}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
-    </View>
-  );
-}
 
 interface AgentConfigEditCardProps {
   agentId: string;
@@ -54,7 +28,6 @@ export default function AgentConfigEditCard({
   agentId,
   detail,
   summary,
-  models,
   allAgents,
   saving,
   onSave,
@@ -73,6 +46,7 @@ export default function AgentConfigEditCard({
   const [subagentsAllow, setSubagentsAllow] = useState<string[]>(detail?.subagentsAllow || []);
   const [delegationMode, setDelegationMode] = useState(detail?.subagentsDelegationMode || '');
   const [heartbeatEvery, setHeartbeatEvery] = useState(detail?.heartbeatEvery || s?.heartbeatEvery || '');
+  const [modelPickerMode, setModelPickerMode] = useState<'primary' | 'fallbacks' | null>(null);
 
   useEffect(() => {
     setName(s?.name || agentId);
@@ -89,10 +63,6 @@ export default function AgentConfigEditCard({
     setDelegationMode(detail?.subagentsDelegationMode || '');
     setHeartbeatEvery(detail?.heartbeatEvery || s?.heartbeatEvery || '');
   }, [agentId, detail, s]);
-
-  const toggleFallback = (ref: string) => {
-    setModelFallbacks((prev) => (prev.includes(ref) ? prev.filter((x) => x !== ref) : [...prev, ref]));
-  };
 
   const toggleSubagent = (target: string) => {
     if (target === '*') {
@@ -122,11 +92,6 @@ export default function AgentConfigEditCard({
       heartbeatEvery: heartbeatEvery.trim() || null,
     });
 
-  const modelOptions = [
-    { value: '', text: 'Inherit Default' },
-    ...models.map((m) => ({ value: m.ref, text: m.name || m.ref })),
-  ];
-
   const otherAgentTargets = ['*', ...allAgents.map((a) => a.id).filter((id) => id !== agentId)];
 
   return (
@@ -152,25 +117,35 @@ export default function AgentConfigEditCard({
         onChangeText={setWorkspace}
       />
 
-      <ChipSelector label="Primary Model" options={modelOptions} selected={modelPrimary} onSelect={setModelPrimary} />
+      <SelectorButton
+        label="Primary Model"
+        valueText={modelPrimary}
+        placeholder="Inherit Default"
+        onPress={() => setModelPickerMode('primary')}
+        onClear={modelPrimary ? () => setModelPrimary('') : undefined}
+      />
 
-      <View style={styles.fieldGroup}>
-        <Text style={styles.fieldLabel}>Fallback Models ({modelFallbacks.length})</Text>
-        <View style={styles.wrapRow}>
-          {models.map((m) => {
-            const active = modelFallbacks.includes(m.ref);
-            return (
-              <TouchableOpacity
-                key={m.ref}
-                activeOpacity={0.75}
-                style={[styles.chip, active && styles.chipActive]}
-                onPress={() => toggleFallback(m.ref)}>
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>{m.name || m.ref}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
+      <SelectorButton
+        label={`Fallback Models (${modelFallbacks.length})`}
+        valueText={modelFallbacks.join(', ')}
+        placeholder="Belum ada fallback"
+        icon="layers"
+        onPress={() => setModelPickerMode('fallbacks')}
+        onClear={modelFallbacks.length > 0 ? () => setModelFallbacks([]) : undefined}
+      />
+
+      <ModelPickerModal
+        visible={modelPickerMode !== null}
+        onClose={() => setModelPickerMode(null)}
+        mode={modelPickerMode === 'fallbacks' ? 'multi' : 'single'}
+        title={modelPickerMode === 'fallbacks' ? `Fallback Models: ${agentId}` : `Primary Model: ${agentId}`}
+        selectedModel={modelPrimary}
+        selectedModels={modelFallbacks}
+        allowClear={modelPickerMode === 'primary'}
+        clearLabel="Inherit Default"
+        onConfirmSingle={(ref) => setModelPrimary(ref ?? '')}
+        onConfirmMulti={(list) => setModelFallbacks(list.filter((f) => f !== modelPrimary))}
+      />
 
       <ChipSelector
         label="Thinking Default"
@@ -260,7 +235,6 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     marginLeft: 4,
   },
-  chipsScroll: { flexGrow: 0 },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
   chip: {
     backgroundColor: COLORS.surfaceCard,

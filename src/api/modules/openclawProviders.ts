@@ -44,6 +44,7 @@ export interface OpenClawCatalogModel {
   available?: boolean;
   reasoning?: boolean;
   contextWindow?: number;
+  tags?: string[];
 }
 
 export interface OpenClawAuthProviderStatus {
@@ -226,4 +227,39 @@ export function getAuthWizardStatus(
 
 export function cancelAuthWizard(sessionId: string): Promise<unknown> {
   return openclawWs.call('wizard.cancel', { sessionId, closeInput: true }).catch(() => undefined);
+}
+
+export function normalizeModelRef(model: Pick<OpenClawCatalogModel, 'id' | 'provider'>): {
+  id: string;
+  provider: string;
+  ref: string;
+} {
+  const id = String(model.id || '').trim();
+  const slashIdx = id.indexOf('/');
+  const explicitProvider = String(model.provider || '').trim();
+  const provider =
+    explicitProvider || (slashIdx > 0 ? id.slice(0, slashIdx).trim() : 'default');
+  const ref = slashIdx > 0 ? id : provider && provider !== 'default' ? `${provider}/${id}` : id;
+  return { id, provider, ref };
+}
+
+export function normalizeCatalogModels(raw: OpenClawCatalogModel[]): Array<{
+  id: string;
+  name: string;
+  provider: string;
+  ref: string;
+  tags?: string[];
+}> {
+  return raw
+    .filter((m) => m && m.id && m.available !== false)
+    .map((m) => {
+      const { id, provider, ref } = normalizeModelRef(m);
+      return {
+        id,
+        name: String(m.name || id).trim(),
+        provider,
+        ref,
+        tags: Array.isArray(m.tags) ? m.tags : undefined,
+      };
+    });
 }

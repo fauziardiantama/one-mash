@@ -1,10 +1,12 @@
 import { type ComponentRef, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ModelOption } from '../../store/types';
-import { COLORS, FONTS, RADII, SPACING } from '../../theme';
+import { COLORS, FONTS, SPACING } from '../../theme';
 import AppButton from '../ui/AppButton';
 import AppInput from '../ui/AppInput';
 import InTreeBottomSheet from '../ui/InTreeBottomSheet';
+import ModelPickerModal from '../ui/ModelPickerModal';
+import SelectorButton from '../ui/SelectorButton';
 
 interface CreateAgentSheetProps {
   visible: boolean;
@@ -16,7 +18,6 @@ interface CreateAgentSheetProps {
 
 export default function CreateAgentSheet({
   visible,
-  models,
   loading,
   onClose,
   onCreate,
@@ -27,6 +28,7 @@ export default function CreateAgentSheet({
   const [emoji, setEmoji] = useState('');
   const [workspace, setWorkspace] = useState('');
   const [selectedModel, setSelectedModel] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const scrollToField = (key: string) => {
     const y = fieldY.current[key] ?? 0;
@@ -93,25 +95,13 @@ export default function CreateAgentSheet({
           />
         </View>
 
-        <Text style={styles.label}>Primary Model (Opsional)</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsRow}>
-          <TouchableOpacity
-            style={[styles.chip, selectedModel === '' && styles.chipActive]}
-            onPress={() => setSelectedModel('')}>
-            <Text style={[styles.chipText, selectedModel === '' && styles.chipTextActive]}>Default Sistem</Text>
-          </TouchableOpacity>
-          {models.map((m) => {
-            const active = selectedModel === m.ref;
-            return (
-              <TouchableOpacity
-                key={m.ref}
-                style={[styles.chip, active && styles.chipActive]}
-                onPress={() => setSelectedModel(m.ref)}>
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>{m.name || m.ref}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+        <SelectorButton
+          label="Primary Model (Opsional)"
+          valueText={selectedModel}
+          placeholder="Default Sistem"
+          onPress={() => setPickerOpen(true)}
+          onClear={selectedModel ? () => setSelectedModel('') : undefined}
+        />
       </ScrollView>
 
       <View style={styles.actions}>
@@ -125,6 +115,17 @@ export default function CreateAgentSheet({
           style={styles.btnFlex}
         />
       </View>
+
+      <ModelPickerModal
+        visible={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        mode="single"
+        title="Pilih Model Agen"
+        selectedModel={selectedModel}
+        allowClear
+        clearLabel="Default Sistem"
+        onConfirmSingle={(ref) => setSelectedModel(ref ?? '')}
+      />
     </InTreeBottomSheet>
   );
 }
@@ -133,26 +134,6 @@ const styles = StyleSheet.create({
   scroll: { maxHeight: 330, flexShrink: 1 },
   title: { color: COLORS.textPrimary, fontSize: 18, fontFamily: FONTS.bold, marginBottom: 4 },
   sub: { color: COLORS.textMuted, fontSize: 13, fontFamily: FONTS.regular, marginBottom: SPACING.lg },
-  label: {
-    color: COLORS.textMuted,
-    fontSize: 13,
-    fontFamily: FONTS.bold,
-    marginBottom: 6,
-    marginLeft: 4,
-  },
-  chipsRow: { flexGrow: 0, marginBottom: SPACING.lg },
-  chip: {
-    backgroundColor: COLORS.surfaceCard,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADII.lg,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 8,
-    marginRight: SPACING.xs,
-  },
-  chipActive: { backgroundColor: COLORS.surfaceControl, borderColor: COLORS.brandPinkSoft },
-  chipText: { color: COLORS.textMuted, fontSize: 12, fontFamily: FONTS.medium },
-  chipTextActive: { color: COLORS.textPrimary, fontFamily: FONTS.bold },
   actions: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.xs },
   btnFlex: { flex: 1 },
 });

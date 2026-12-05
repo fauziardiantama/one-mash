@@ -7,7 +7,9 @@ import {
   importCharacterCard,
   importCharacterJson,
   listCharacters,
+  listOpenClawModels,
   listProfilePics,
+  normalizeCatalogModels,
   openclawWs,
   parseCharacterCard,
   uploadProfilePic,
@@ -176,21 +178,10 @@ export const createAgentsSlice: StateCreator<AppStore, [], [], AgentsSlice> = (s
 
     loadModels: async () => {
       try {
-        const res = await openclawWs.call<{ models?: OpenClawModelItem[] }>('models.list', {});
+        const agentId = get().agents.activeAgentId || 'main';
+        const res = await listOpenClawModels(agentId);
         const raw = Array.isArray(res?.models) ? res.models : [];
-        const models: ModelOption[] = raw
-          .filter((m) => m.id && m.available !== false)
-          .map((m) => {
-            const id = String(m.id).trim();
-            const provider = String(m.provider || 'litellm').trim();
-            return {
-              id,
-              name: String(m.name || id).trim(),
-              provider,
-              ref: id.includes('/') ? id : `${provider}/${id}`,
-              tags: Array.isArray(m.tags) ? m.tags : undefined,
-            };
-          });
+        const models: ModelOption[] = normalizeCatalogModels(raw);
         set((state) => ({
           agents: { ...state.agents, models },
         }));
@@ -203,11 +194,12 @@ export const createAgentsSlice: StateCreator<AppStore, [], [], AgentsSlice> = (s
       }));
 
       try {
+        const agentId = get().agents.activeAgentId || 'main';
         const [picsRes, charsRes, wsAgentsRes, wsModelsRes] = await Promise.allSettled([
           listProfilePics(),
           listCharacters(),
           openclawWs.call<{ agents?: OpenClawAgentItem[] }>('agents.list', {}),
-          openclawWs.call<{ models?: OpenClawModelItem[] }>('models.list', {}),
+          listOpenClawModels(agentId),
         ]);
 
         const picsMap: Record<string, { agentId: string; mimeType: string; sha256: string }> = {};
@@ -277,19 +269,7 @@ export const createAgentsSlice: StateCreator<AppStore, [], [], AgentsSlice> = (s
 
         const models: ModelOption[] =
           wsModelsRes.status === 'fulfilled' && Array.isArray(wsModelsRes.value?.models)
-            ? wsModelsRes.value.models
-                .filter((m) => m.id && m.available !== false)
-                .map((m) => {
-                  const id = String(m.id).trim();
-                  const provider = String(m.provider || 'litellm').trim();
-                  return {
-                    id,
-                    name: String(m.name || id).trim(),
-                    provider,
-                    ref: id.includes('/') ? id : `${provider}/${id}`,
-                    tags: Array.isArray(m.tags) ? m.tags : undefined,
-                  };
-                })
+            ? normalizeCatalogModels(wsModelsRes.value.models)
             : get().agents.models;
 
         const list = Array.from(mergedMap.values());
