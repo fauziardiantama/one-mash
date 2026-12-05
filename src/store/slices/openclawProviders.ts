@@ -190,7 +190,7 @@ export const createOpenClawProvidersSlice: StateCreator<
 
     restartGateway: () => requestOpenClawGatewayRestart(),
 
-    setSecret: async (name: string, value: string, kind?: string) => {
+    setSecret: async (name: string, value: string, kind?: 'secret' | 'env') => {
       await setOpenClawSecret(name, value, kind);
       await get().openclawProviders.loadAll();
     },

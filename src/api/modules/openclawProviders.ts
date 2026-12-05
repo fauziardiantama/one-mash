@@ -191,7 +191,7 @@ export function listOpenClawSecrets(): Promise<{ entries?: OpenClawSecretEntry[]
 export function setOpenClawSecret(
   name: string,
   value: string,
-  kind = 'api-key',
+  kind: 'secret' | 'env' = 'secret',
 ): Promise<unknown> {
   return openclawWs.call('secrets.store.set', { name, value, kind });
 }

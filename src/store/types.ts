@@ -392,7 +392,7 @@ export interface OpenClawProvidersSlice {
     ) => Promise<void>;
     reloadPlugins: () => Promise<void>;
     restartGateway: () => Promise<unknown>;
-    setSecret: (name: string, value: string, kind?: string) => Promise<void>;
+    setSecret: (name: string, value: string, kind?: 'secret' | 'env') => Promise<void>;
     deleteSecret: (name: string) => Promise<void>;
   };
 }
