@@ -51,7 +51,16 @@ export interface OpenClawAuthProviderStatus {
   authProvider?: string;
   displayName?: string;
   status?: string;
-  profiles?: Array<{ id?: string; profileId?: string; label?: string; expiresAt?: number; logoutSupported?: boolean }>;
+  profiles?: Array<{
+    id?: string;
+    profileId?: string;
+    label?: string;
+    type?: string;
+    status?: string;
+    source?: string;
+    expiresAt?: number;
+    logoutSupported?: boolean;
+  }>;
   apiKey?: { source?: string; masked?: string };
 }
 
@@ -106,6 +115,7 @@ export interface OpenClawWizardStep {
   executor?: 'gateway' | 'client';
   externalUrl?: string;
   deviceCode?: { code: string; verificationUri?: string; [key: string]: unknown };
+  error?: string;
 }
 
 export interface OpenClawWizardNextResult {
@@ -132,12 +142,18 @@ export function patchOpenClawConfig(
   });
 }
 
-export function listOpenClawModels(): Promise<{ models?: OpenClawCatalogModel[] }> {
-  return openclawWs.call('models.list', {});
+export function listOpenClawModels(agentId?: string): Promise<{ models?: OpenClawCatalogModel[] }> {
+  return openclawWs.call('models.list', agentId ? { agentId } : {});
 }
 
-export function getModelsAuthStatus(): Promise<OpenClawAuthStatusPayload> {
-  return openclawWs.call('models.authStatus', {});
+export function getModelsAuthStatus(
+  agentId?: string,
+  refresh = false,
+): Promise<OpenClawAuthStatusPayload> {
+  return openclawWs.call('models.authStatus', {
+    ...(agentId ? { agentId } : {}),
+    ...(refresh ? { refresh: true } : {}),
+  });
 }
 
 export function setProviderApiKey(
@@ -148,19 +164,24 @@ export function setProviderApiKey(
   return openclawWs.call('models.authSetApiKey', { provider, apiKey, agentId });
 }
 
-export function refreshProviderAuth(provider: string, agentId = 'main'): Promise<unknown> {
-  return openclawWs.call('models.authRefresh', { provider, agentId });
+export function refreshProviderAuth(
+  agentId = 'main',
+  operation: 'login' | 'logout' | 'update' = 'update',
+): Promise<unknown> {
+  return openclawWs.call('models.authRefresh', { operation, agentId });
 }
 
 export function logoutProviderAuth(
   provider: string,
-  profileId?: string,
-  agentId = 'main',
+  options: { profileIds?: string[]; credentialType?: 'api_key'; agentId?: string } = {},
 ): Promise<unknown> {
   return openclawWs.call('models.authLogout', {
     provider,
-    agentId,
-    ...(profileId ? { profileId } : {}),
+    agentId: options.agentId || 'main',
+    ...(options.profileIds && options.profileIds.length > 0
+      ? { profileIds: options.profileIds }
+      : {}),
+    ...(options.credentialType ? { credentialType: options.credentialType } : {}),
   });
 }
 
@@ -180,7 +201,7 @@ export function startProviderAuthLogin(
   return openclawWs.call<OpenClawWizardNextResult>(
     'models.authLogin',
     { sessionId, authChoice, agentId },
-    30_000,
+    300_000,
   );
 }
 
@@ -191,8 +212,16 @@ export function nextAuthWizardStep(
   return openclawWs.call<OpenClawWizardNextResult>(
     'wizard.next',
     { sessionId, ...(answer ? { answer } : {}) },
-    60_000,
+    600_000,
   );
+}
+
+export function getAuthWizardStatus(
+  sessionId: string,
+): Promise<{ status?: string; error?: string }> {
+  return openclawWs
+    .call<{ status?: string; error?: string }>('wizard.status', { sessionId })
+    .catch(() => ({}));
 }
 
 export function cancelAuthWizard(sessionId: string): Promise<unknown> {

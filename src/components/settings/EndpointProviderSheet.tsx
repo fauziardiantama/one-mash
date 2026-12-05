@@ -7,15 +7,31 @@ import AppButton from '../ui/AppButton';
 import AppInput from '../ui/AppInput';
 import InTreeBottomSheet from '../ui/InTreeBottomSheet';
 
-const API_FORMATS = ['openai-completions', 'anthropic-messages', 'google-generative-ai'] as const;
+const REDACTED_SENTINEL = '__OPENCLAW_REDACTED__';
+
+const API_FORMATS = [
+  'openai-completions',
+  'openai-responses',
+  'anthropic-messages',
+  'google-generative-ai',
+  'ollama',
+  'azure-openai-responses',
+] as const;
 
 const PRESET_BASE_URLS: Record<string, string> = {
-  ollama: 'http://127.0.0.1:11434/v1',
+  ollama: 'http://127.0.0.1:11434',
   lmstudio: 'http://127.0.0.1:1234/v1',
   vllm: 'http://127.0.0.1:8000/v1',
   sglang: 'http://127.0.0.1:30000/v1',
   litellm: 'http://127.0.0.1:4000/v1',
   'copilot-proxy': 'http://127.0.0.1:3000/v1',
+  minimax: 'https://api.minimax.io/anthropic',
+};
+
+const DEFAULT_API_BY_PROVIDER: Record<string, string> = {
+  minimax: 'anthropic-messages',
+  ollama: 'ollama',
+  google: 'google-generative-ai',
 };
 
 interface Props {
@@ -45,13 +61,19 @@ export default function EndpointProviderSheet({
   const [modelsText, setModelsText] = useState('');
   const [probing, setProbing] = useState(false);
 
+  const hasRedactedKey = initialConfig?.apiKey === REDACTED_SENTINEL;
+
   useEffect(() => {
     if (!visible) return;
-    const id = targetId ?? '';
+    const id = (targetId ?? '').toLowerCase();
     setProviderId(id);
-    setApiType(initialConfig?.api || 'openai-completions');
+    setApiType(initialConfig?.api || DEFAULT_API_BY_PROVIDER[id] || 'openai-completions');
     setBaseUrl(initialConfig?.baseUrl || PRESET_BASE_URLS[id] || '');
-    setApiKey(initialConfig?.apiKey || '');
+    setApiKey(
+      initialConfig?.apiKey && initialConfig.apiKey !== REDACTED_SENTINEL
+        ? initialConfig.apiKey
+        : '',
+    );
     const ids = Array.isArray(initialConfig?.models)
       ? initialConfig.models.map((m) => m.id).filter(Boolean).join('\n')
       : '';
@@ -87,10 +109,20 @@ export default function EndpointProviderSheet({
       const payload: OpenClawEndpointProviderConfig = {
         ...initialConfig,
         api: apiType,
-        ...(baseUrl.trim() ? { baseUrl: baseUrl.trim() } : {}),
-        ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
         models: parseModels(),
       };
+      if (baseUrl.trim()) {
+        payload.baseUrl = baseUrl.trim();
+      } else {
+        delete payload.baseUrl;
+      }
+      if (apiKey.trim()) {
+        payload.apiKey = apiKey.trim();
+      } else if (hasRedactedKey) {
+        payload.apiKey = REDACTED_SENTINEL;
+      } else {
+        delete payload.apiKey;
+      }
       await upsertEndpointProvider(cleanId, payload);
       onClose();
     } catch (err: unknown) {
@@ -173,7 +205,12 @@ export default function EndpointProviderSheet({
           variant="card"
           value={apiKey}
           onChangeText={setApiKey}
-          placeholder="sk-... atau $ENV_VAR"
+          placeholder={
+            hasRedactedKey
+              ? 'Sudah tersimpan (kosongkan jika tidak mengubah)'
+              : 'sk-... atau $ENV_VAR'
+          }
+          secureTextEntry={!apiKey.startsWith('$')}
           autoCapitalize="none"
         />
         <AppInput

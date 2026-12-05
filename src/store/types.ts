@@ -372,14 +372,18 @@ export interface OpenClawProvidersSlice {
       active: boolean;
       sessionId: string | null;
       authChoice: string | null;
+      authKind: string | null;
       title: string | null;
       step: OpenClawWizardStep | null;
+      notes: string[];
+      lastExternalUrl: string | null;
+      stepValidationError: string | null;
       done: boolean;
       status: string | null;
       error: string | null;
       busy: boolean;
     };
-    loadAll: () => Promise<void>;
+    loadAll: (forceRefresh?: boolean) => Promise<void>;
     upsertEndpointProvider: (
       providerId: string,
       config: OpenClawEndpointProviderConfig,
@@ -387,11 +391,15 @@ export interface OpenClawProvidersSlice {
     deleteEndpointProvider: (providerId: string) => Promise<void>;
     setDefaultModel: (primary: string, fallbacks: string[]) => Promise<void>;
     setApiKey: (provider: string, apiKey: string) => Promise<void>;
-    refreshAuth: (provider: string) => Promise<void>;
-    logoutAuth: (provider: string, profileId?: string) => Promise<void>;
+    refreshAuth: (provider?: string) => Promise<void>;
+    logoutAuth: (
+      provider: string,
+      options?: { profileIds?: string[]; credentialType?: 'api_key' },
+    ) => Promise<void>;
     probeProvider: (provider: string) => Promise<Record<string, unknown>>;
-    startAuthLogin: (authChoice: string, title?: string) => Promise<void>;
+    startAuthLogin: (authChoice: string, title?: string, authKind?: string) => Promise<void>;
     advanceWizard: (answer?: { stepId: string; value?: unknown }) => Promise<void>;
+    reconcileWizardAfterForeground: () => Promise<void>;
     cancelWizard: () => Promise<void>;
   };
 }

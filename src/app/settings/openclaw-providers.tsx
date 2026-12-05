@@ -2,7 +2,9 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { UnifiedOpenClawProvider } from '../../api';
-import AddOpenClawProviderSheet from '../../components/settings/AddOpenClawProviderSheet';
+import AddOpenClawProviderSheet, {
+  ENDPOINT_CAPABLE_PROVIDERS,
+} from '../../components/settings/AddOpenClawProviderSheet';
 import DefaultModelSheet from '../../components/settings/DefaultModelSheet';
 import EndpointProviderSheet from '../../components/settings/EndpointProviderSheet';
 import OpenClawLoginWizardSheet from '../../components/settings/OpenClawLoginWizardSheet';
@@ -20,6 +22,10 @@ function formatProviderSubtitle(item: UnifiedOpenClawProvider): string {
   if (item.authStatus?.status) {
     parts.push(`Auth: ${item.authStatus.status}`);
   }
+  const profileCount = item.authStatus?.profiles?.length ?? 0;
+  if (profileCount > 0) {
+    parts.push(`${profileCount} akun`);
+  }
   const modelTotal = item.modelCount || item.endpointConfig?.models?.length || 0;
   if (modelTotal > 0) {
     parts.push(`${modelTotal} model`);
@@ -34,6 +40,7 @@ export default function OpenClawProvidersScreen() {
   const router = useRouter();
   const [headerHeight, setHeaderHeight] = useState<number>(LAYOUT.headerDefaultHeight);
   const [addSheetOpen, setAddSheetOpen] = useState(false);
+  const [addInitialQuery, setAddInitialQuery] = useState<string | undefined>(undefined);
   const [endpointSheetOpen, setEndpointSheetOpen] = useState(false);
   const [endpointTargetId, setEndpointTargetId] = useState<string | null>(null);
   const [apiKeyTarget, setApiKeyTarget] = useState<string | null>(null);
@@ -87,15 +94,26 @@ export default function OpenClawProvidersScreen() {
     }
   };
 
-  const handleLogout = (provider: string) => {
-    Alert.alert('Logout Provider', `Hapus autentikasi aktif untuk "${provider}"?`, [
+  const handleLogout = (item: UnifiedOpenClawProvider) => {
+    const logoutIds = (item.authStatus?.profiles ?? [])
+      .filter((p) => p.logoutSupported === true && p.profileId)
+      .map((p) => p.profileId!);
+    const apiKeyOnly = logoutIds.length === 0 && item.authStatus?.apiKey?.source === 'config';
+    Alert.alert('Logout Provider', `Hapus autentikasi aktif untuk "${item.displayName}"?`, [
       { text: 'Batal', style: 'cancel' },
       {
         text: 'Logout',
         style: 'destructive',
         onPress: async () => {
           try {
-            await logoutAuth(provider);
+            await logoutAuth(
+              item.id,
+              logoutIds.length > 0
+                ? { profileIds: logoutIds }
+                : apiKeyOnly
+                  ? { credentialType: 'api_key' }
+                  : undefined,
+            );
           } catch (err: unknown) {
             Alert.alert('Gagal Logout', err instanceof Error ? err.message : String(err));
           }
@@ -130,7 +148,10 @@ export default function OpenClawProvidersScreen() {
           label="+ Tambah Provider"
           variant="magenta"
           loading={loading}
-          onPress={() => setAddSheetOpen(true)}
+          onPress={() => {
+            setAddInitialQuery(undefined);
+            setAddSheetOpen(true);
+          }}
           style={styles.addBtn}
         />
 
@@ -141,16 +162,21 @@ export default function OpenClawProvidersScreen() {
           <Text style={styles.empty}>Belum ada provider terkonfigurasi. Ketuk + Tambah Provider.</Text>
         ) : (
           configuredProviders.map((item) => {
-            const hasOAuth = (item.capability?.loginOptions?.length ?? 0) > 0;
-            const canApiKey = item.capability?.apiKeySupported !== false;
+            const loginOpts = item.capability?.loginOptions ?? [];
+            const hasOAuth = loginOpts.length > 0;
+            const canApiKey = item.capability?.apiKeySupported === true;
+            const isEndpointCapable =
+              Boolean(item.endpointConfig) || ENDPOINT_CAPABLE_PROVIDERS.has(item.id);
+            const logoutIds = (item.authStatus?.profiles ?? []).filter(
+              (p) => p.logoutSupported === true && p.profileId,
+            );
             const canLogout =
-              Boolean(item.authStatus) &&
-              item.authStatus?.status !== 'static' &&
-              (item.authStatus?.profiles?.length ?? 0) > 0;
+              logoutIds.length > 0 ||
+              (item.authStatus?.apiKey?.source === 'config' && !item.endpointConfig);
             return (
               <View key={item.id} style={styles.card}>
                 <Icon
-                  name={item.endpointConfig ? 'cpu' : 'key'}
+                  name={isEndpointCapable ? 'cpu' : 'key'}
                   size={18}
                   color={COLORS.brandPinkSoft}
                 />
@@ -164,11 +190,26 @@ export default function OpenClawProvidersScreen() {
                   <Icon name="activity" size={16} color={COLORS.textSecondary} />
                 </TouchableOpacity>
                 {hasOAuth ? (
+                  <TouchableOpacity
+                    style={styles.iconBtn}
+                    onPress={() => {
+                      if (loginOpts.length === 1) {
+                        const opt = loginOpts[0];
+                        startAuthLogin(opt.id, opt.label, opt.kind).catch(() => {});
+                      } else {
+                        setAddInitialQuery(item.id);
+                        setAddSheetOpen(true);
+                      }
+                    }}>
+                    <Icon name="user-plus" size={16} color={COLORS.brandPinkSoft} />
+                  </TouchableOpacity>
+                ) : null}
+                {item.authStatus ? (
                   <TouchableOpacity style={styles.iconBtn} onPress={() => handleRefresh(item.id)}>
                     <Icon name="refresh-cw" size={16} color={COLORS.textSecondary} />
                   </TouchableOpacity>
                 ) : null}
-                {canApiKey && !item.endpointConfig ? (
+                {canApiKey ? (
                   <TouchableOpacity
                     style={styles.iconBtn}
                     onPress={() => {
@@ -178,11 +219,13 @@ export default function OpenClawProvidersScreen() {
                     <Icon name="key" size={16} color={COLORS.brandPinkSoft} />
                   </TouchableOpacity>
                 ) : null}
-                <TouchableOpacity style={styles.iconBtn} onPress={() => openEndpointEditor(item.id)}>
-                  <Icon name="sliders" size={16} color={COLORS.brandPinkSoft} />
-                </TouchableOpacity>
+                {isEndpointCapable ? (
+                  <TouchableOpacity style={styles.iconBtn} onPress={() => openEndpointEditor(item.id)}>
+                    <Icon name="sliders" size={16} color={COLORS.brandPinkSoft} />
+                  </TouchableOpacity>
+                ) : null}
                 {canLogout ? (
-                  <TouchableOpacity style={styles.iconBtn} onPress={() => handleLogout(item.id)}>
+                  <TouchableOpacity style={styles.iconBtn} onPress={() => handleLogout(item)}>
                     <Icon name="trash-2" size={16} color={COLORS.statusDangerAlt} />
                   </TouchableOpacity>
                 ) : null}
@@ -201,13 +244,14 @@ export default function OpenClawProvidersScreen() {
 
       <AddOpenClawProviderSheet
         visible={addSheetOpen}
+        initialQuery={addInitialQuery}
         onClose={() => setAddSheetOpen(false)}
         onPickEndpoint={openEndpointEditor}
         onPickApiKey={(provider) => {
           setApiKeyTarget(provider);
           setApiKeyInput('');
         }}
-        onPickLogin={(opt) => startAuthLogin(opt.id, opt.label)}
+        onPickLogin={(opt) => startAuthLogin(opt.id, opt.label, opt.kind)}
       />
 
       <EndpointProviderSheet

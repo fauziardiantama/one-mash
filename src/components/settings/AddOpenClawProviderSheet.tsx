@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { OpenClawLoginOption } from '../../api';
 import { useStore } from '../../store';
@@ -8,7 +8,7 @@ import AppInput from '../ui/AppInput';
 import Icon from '../ui/Icon';
 import InTreeBottomSheet from '../ui/InTreeBottomSheet';
 
-const ENDPOINT_CAPABLE_PROVIDERS = new Set([
+export const ENDPOINT_CAPABLE_PROVIDERS = new Set([
   'ollama',
   'lmstudio',
   'vllm',
@@ -20,6 +20,7 @@ const ENDPOINT_CAPABLE_PROVIDERS = new Set([
 
 interface Props {
   visible: boolean;
+  initialQuery?: string;
   onClose: () => void;
   onPickEndpoint: (providerId: string | null) => void;
   onPickApiKey: (provider: string) => void;
@@ -28,6 +29,7 @@ interface Props {
 
 export default function AddOpenClawProviderSheet({
   visible,
+  initialQuery,
   onClose,
   onPickEndpoint,
   onPickApiKey,
@@ -35,6 +37,12 @@ export default function AddOpenClawProviderSheet({
 }: Props) {
   const capabilities = useStore((s) => s.openclawProviders.providerCapabilities);
   const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    if (visible) {
+      setQuery(initialQuery ?? '');
+    }
+  }, [visible, initialQuery]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
