@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react';
-import { Dimensions, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Alert, Dimensions, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useKeyboardHandler } from 'react-native-keyboard-controller';
 import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../store';
 import { isHiddenSystemSessionKey } from '../../store/slices/chat';
+import type { SessionSummary } from '../../store/types';
 import { COLORS, FONTS, LAYOUT, RADII, SPACING } from '../../theme';
 import AgentAvatar from '../ui/AgentAvatar';
 import Icon, { type IconName } from '../ui/Icon';
 import TopFade from '../ui/TopFade';
+import SessionActionPopover, { type SessionPopoverAnchor } from './SessionActionPopover';
+import SessionRenameModal from './SessionRenameModal';
 
 export const SIDEBAR_WIDTH = Math.round(Dimensions.get('window').width * LAYOUT.sidebarWidthRatio);
 
@@ -34,6 +37,10 @@ export default function Sidebar({ onSettingsPress, onSelectChat }: SidebarProps)
   const [groupsCollapsed, setGroupsCollapsed] = useState(false);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
+  const [popoverSession, setPopoverSession] = useState<SessionSummary | null>(null);
+  const [popoverAnchor, setPopoverAnchor] = useState<SessionPopoverAnchor | null>(null);
+  const [renameTarget, setRenameTarget] = useState<SessionSummary | null>(null);
+  const sessionRowRefs = useRef<Record<string, ComponentRef<typeof View> | null>>({});
   const keyboardHeight = useSharedValue(0);
 
   useKeyboardHandler(
@@ -66,6 +73,8 @@ export default function Sidebar({ onSettingsPress, onSelectChat }: SidebarProps)
   const openDirectChat = useStore((s) => s.chat.openDirectChat);
   const openGroupChat = useStore((s) => s.chat.openGroupChat);
   const newDirectSession = useStore((s) => s.chat.newDirectSession);
+  const renameSession = useStore((s) => s.chat.renameSession);
+  const deleteSession = useStore((s) => s.chat.deleteSession);
 
   useEffect(() => {
     loadSessions().catch(() => {});
@@ -188,24 +197,38 @@ export default function Sidebar({ onSettingsPress, onSelectChat }: SidebarProps)
                   const isSelected = mode === 'direct' && activeSessionKey === session.key;
                   const agentLabel = agentNameById.get(session.agentId) || session.agentId;
                   return (
-                    <TouchableOpacity
+                    <View
                       key={session.key}
-                      activeOpacity={0.7}
-                      style={[styles.sessionRow, isSelected && styles.sessionRowActive]}
-                      onPress={() => {
-                        openDirectChat(session.agentId, session.key);
-                        onSelectChat();
+                      ref={(el) => {
+                        sessionRowRefs.current[session.key] = el;
                       }}>
-                      <AgentAvatar agentId={session.agentId} name={agentLabel} size={24} />
-                      <View style={styles.sessionTextWrap}>
-                        <Text style={styles.sessionLabel} numberOfLines={1}>
-                          {session.title}
-                        </Text>
-                        <Text style={styles.sessionAgentMeta} numberOfLines={1}>
-                          {agentLabel}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        delayLongPress={350}
+                        style={[styles.sessionRow, isSelected && styles.sessionRowActive]}
+                        onPress={() => {
+                          openDirectChat(session.agentId, session.key);
+                          onSelectChat();
+                        }}
+                        onLongPress={() => {
+                          const node = sessionRowRefs.current[session.key];
+                          if (!node) return;
+                          node.measureInWindow((x, y, width, height) => {
+                            setPopoverAnchor({ x, y, width, height });
+                            setPopoverSession(session);
+                          });
+                        }}>
+                        <AgentAvatar agentId={session.agentId} name={agentLabel} size={24} />
+                        <View style={styles.sessionTextWrap}>
+                          <Text style={styles.sessionLabel} numberOfLines={1}>
+                            {session.title}
+                          </Text>
+                          <Text style={styles.sessionAgentMeta} numberOfLines={1}>
+                            {agentLabel}
+                          </Text>
+                        </View>
+                      </TouchableOpacity>
+                    </View>
                   );
                 })}
               </View>
@@ -256,21 +279,35 @@ export default function Sidebar({ onSettingsPress, onSelectChat }: SidebarProps)
           </TouchableOpacity>
         </View>
       </Reanimated.View>
+
+      <SessionActionPopover
+        visible={Boolean(popoverSession && popoverAnchor)}
+        session={popoverSession}
+        anchor={popoverAnchor}
+        onClose={() => {
+          setPopoverSession(null);
+          setPopoverAnchor(null);
+        }}
+        onRename={(target) => setRenameTarget(target)}
+        onDelete={(target) => {
+          deleteSession(target.key).catch((err: unknown) => {
+            Alert.alert('Gagal Menghapus', err instanceof Error ? err.message : 'Error tidak diketahui');
+          });
+        }}
+      />
+
+      <SessionRenameModal
+        visible={Boolean(renameTarget)}
+        session={renameTarget}
+        onClose={() => setRenameTarget(null)}
+        onSave={renameSession}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  sidebar: {
-    backgroundColor: COLORS.canvas,
-    overflow: 'hidden',
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: SIDEBAR_WIDTH,
-    zIndex: 0,
-  },
+  sidebar: { backgroundColor: COLORS.canvas, overflow: 'hidden', position: 'absolute', left: 0, top: 0, bottom: 0, width: SIDEBAR_WIDTH, zIndex: 0 },
   inner: { width: SIDEBAR_WIDTH, flex: 1, paddingHorizontal: SPACING.lg },
   scrollArea: { flex: 1 },
   scrollContent: { paddingBottom: SPACING.xl },

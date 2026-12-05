@@ -561,9 +561,9 @@ export const createChatSlice: StateCreator<AppStore, [], [], ChatSlice> = (set, 
           sessions?: Array<{
             key?: string;
             sessionKey?: string;
+            createdAt?: number;
             updatedAt?: number;
             label?: string;
-            displayName?: string;
             model?: string;
             modelProvider?: string;
             modelOverrideSource?: string | null;
@@ -576,11 +576,13 @@ export const createChatSlice: StateCreator<AppStore, [], [], ChatSlice> = (set, 
             const key = s.key || s.sessionKey || '';
             const parts = key.split(':');
             const agentId = parts[1] || 'main';
-            const title = s.displayName || s.label || extractSessionIdSuffix(key) || key;
+            const title = s.label || extractSessionIdSuffix(key) || key;
             return {
               key,
               agentId,
               title,
+              label: s.label,
+              createdAt: s.createdAt,
               updatedAt: s.updatedAt,
               model: s.model,
               modelProvider: s.modelProvider,
@@ -628,6 +630,44 @@ export const createChatSlice: StateCreator<AppStore, [], [], ChatSlice> = (set, 
       await openclawWs.call('sessions.create', { key: newKey, agentId }).catch(() => {});
       await maybeInjectCharacterFirstMessage(agentId, newKey, get());
       await get().chat.openDirectChat(agentId, newKey);
+      get().chat.loadSessions().catch(() => {});
+    },
+
+    renameSession: async (sessionKey: string, nextLabel: string) => {
+      const trimmed = nextLabel.trim();
+      if (!trimmed) {
+        throw new Error('Nama sesi tidak boleh kosong');
+      }
+      await openclawWs.connect();
+      await openclawWs.call('sessions.patch', {
+        key: sessionKey,
+        label: trimmed,
+      });
+      set((state) => ({
+        chat: {
+          ...state.chat,
+          sessions: state.chat.sessions.map((s) =>
+            s.key === sessionKey ? { ...s, title: trimmed, label: trimmed } : s,
+          ),
+        },
+      }));
+      get().chat.loadSessions().catch(() => {});
+    },
+
+    deleteSession: async (sessionKey: string) => {
+      await openclawWs.connect();
+      await openclawWs.call('sessions.delete', { key: sessionKey });
+      const cur = get();
+      const deletingActive = cur.chat.mode === 'direct' && cur.chat.activeSessionKey === sessionKey;
+      set((state) => ({
+        chat: {
+          ...state.chat,
+          sessions: state.chat.sessions.filter((s) => s.key !== sessionKey),
+        },
+      }));
+      if (deletingActive) {
+        await get().chat.openDirectChat('main', MAIN_CHAT_SESSION_KEY);
+      }
       get().chat.loadSessions().catch(() => {});
     },
 

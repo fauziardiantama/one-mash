@@ -195,6 +195,8 @@ export interface SessionSummary {
   key: string;
   agentId: string;
   title: string;
+  label?: string;
+  createdAt?: number;
   updatedAt?: number;
   model?: string;
   modelProvider?: string;
@@ -281,6 +283,8 @@ export interface ChatSlice {
     triggerGroupTurn: (speaker?: string) => Promise<void>;
     loadSessions: () => Promise<void>;
     newDirectSession: () => Promise<void>;
+    renameSession: (sessionKey: string, label: string) => Promise<void>;
+    deleteSession: (sessionKey: string) => Promise<void>;
     setSessionModel: (modelRef: string | null) => Promise<void>;
     sendMessage: (text: string, groupSpeaker?: string) => Promise<void>;
     abortGeneration: () => Promise<void>;
