@@ -135,9 +135,9 @@ const styles = StyleSheet.create({
   capHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.sm },
   capTitle: { color: COLORS.textPrimary, fontSize: 15, fontFamily: FONTS.bold, marginLeft: SPACING.sm },
   btnWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
-  loginChip: { backgroundColor: COLORS.brandMagenta, borderRadius: RADII.pill, paddingHorizontal: SPACING.md, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  loginChipText: { color: COLORS.textPrimary, fontSize: 12, fontFamily: FONTS.bold },
+  loginChip: { backgroundColor: COLORS.brandMagenta, borderRadius: RADII.pill, paddingHorizontal: SPACING.md, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
+  loginChipText: { color: COLORS.textPrimary, fontSize: 12, fontFamily: FONTS.bold, flexShrink: 1 },
   loginChipKind: { color: COLORS.textSecondary, fontSize: 10, fontFamily: FONTS.medium },
-  keyChip: { backgroundColor: COLORS.surfaceCard, borderRadius: RADII.pill, paddingHorizontal: SPACING.md, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: COLORS.border },
-  keyChipText: { color: COLORS.textPrimary, fontSize: 12, fontFamily: FONTS.medium },
+  keyChip: { backgroundColor: COLORS.surfaceCard, borderRadius: RADII.pill, paddingHorizontal: SPACING.md, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: COLORS.border, maxWidth: '100%' },
+  keyChipText: { color: COLORS.textPrimary, fontSize: 12, fontFamily: FONTS.medium, flexShrink: 1 },
 });
