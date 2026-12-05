@@ -6,7 +6,13 @@ import type {
   ModalStatus,
   NotificationConfigState,
   NotificationRecord,
+  OpenClawAuthProviderStatus,
   OpenClawBootstrapStatus,
+  OpenClawCatalogModel,
+  OpenClawCustomProviderConfig,
+  OpenClawPluginRecord,
+  OpenClawProviderCapability,
+  OpenClawSecretEntry,
   ParsedCardPreview,
   ProfilePicMeta,
   WsConnectionStatus,
@@ -351,10 +357,51 @@ export interface SettingsSlice {
   };
 }
 
+export interface OpenClawProvidersSlice {
+  openclawProviders: {
+    configHash: string | null;
+    customProviders: Record<string, OpenClawCustomProviderConfig>;
+    pluginEntries: Record<
+      string,
+      { enabled?: boolean; config?: Record<string, unknown>; hooks?: Record<string, unknown> }
+    >;
+    defaultPrimaryModel: string;
+    defaultFallbacks: string[];
+    catalogModels: OpenClawCatalogModel[];
+    authProviders: OpenClawAuthProviderStatus[];
+    providerCapabilities: OpenClawProviderCapability[];
+    plugins: OpenClawPluginRecord[];
+    secrets: OpenClawSecretEntry[];
+    loading: boolean;
+    saving: boolean;
+    error: string | null;
+    loadAll: () => Promise<void>;
+    upsertCustomProvider: (providerId: string, config: OpenClawCustomProviderConfig) => Promise<void>;
+    deleteCustomProvider: (providerId: string) => Promise<void>;
+    setDefaultModel: (primary: string, fallbacks: string[]) => Promise<void>;
+    setApiKey: (provider: string, apiKey: string) => Promise<void>;
+    refreshAuth: (provider: string) => Promise<void>;
+    logoutAuth: (provider: string, profileId?: string) => Promise<void>;
+    probeProvider: (provider: string) => Promise<Record<string, unknown>>;
+    togglePlugin: (pluginId: string, enabled: boolean) => Promise<void>;
+    installPlugin: (spec: string) => Promise<void>;
+    uninstallPlugin: (pluginId: string) => Promise<void>;
+    updatePluginConfig: (
+      pluginId: string,
+      patch: { enabled?: boolean; config?: Record<string, unknown> },
+    ) => Promise<void>;
+    reloadPlugins: () => Promise<void>;
+    restartGateway: () => Promise<unknown>;
+    setSecret: (name: string, value: string, kind?: string) => Promise<void>;
+    deleteSecret: (name: string) => Promise<void>;
+  };
+}
+
 export type AppStore = ConnectionSlice &
   AgentsSlice &
   ChatSlice &
   ProvidersSlice &
+  OpenClawProvidersSlice &
   GroupsSlice &
   NotificationsSlice &
   SettingsSlice;

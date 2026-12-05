@@ -195,7 +195,7 @@ export default function GroupsSettingsScreen() {
           value={groupPrompt}
           onChangeText={setGroupPrompt}
           placeholder="Kosongkan untuk template default..."
-          hint="Placeholder: {{groupName}}, {{selfLabel}}, {{participants}}"
+          hint='Placeholder: {{groupName}}, {{participants}}, {{ if agentId == "id" }}...{{ end }}'
         />
         <AppButton label="Buat & Buka Obrolan" variant="magenta" loading={creating} onPress={handleCreate} />
       </InTreeBottomSheet>
@@ -217,7 +217,7 @@ export default function GroupsSettingsScreen() {
           style={styles.editPromptInput}
           value={editPrompt}
           onChangeText={setEditPrompt}
-          hint="Placeholder: {{groupName}}, {{selfLabel}}, {{participants}}"
+          hint='Placeholder: {{groupName}}, {{participants}}, {{ if agentId == "id" }}...{{ end }}'
         />
         <AppButton label="Simpan Perubahan" variant="magenta" loading={savingEdit} onPress={handleSaveEdit} />
       </InTreeBottomSheet>
