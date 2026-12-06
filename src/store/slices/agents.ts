@@ -586,14 +586,25 @@ export const createAgentsSlice: StateCreator<AppStore, [], [], AgentsSlice> = (s
         agents: { ...state.agents, savingConfig: true, error: null },
       }));
       try {
+        const currentSummary =
+          get().agents.details[agentId]?.summary ??
+          get().agents.list.find((a) => a.id === agentId);
         const updatePayload: Record<string, unknown> = { agentId };
-        if (patch.name !== undefined && patch.name.trim()) updatePayload.name = patch.name.trim();
-        if (patch.emoji !== undefined && patch.emoji !== null) updatePayload.emoji = patch.emoji.trim();
-        if (patch.workspace !== undefined && patch.workspace !== null && patch.workspace.trim()) {
-          updatePayload.workspace = patch.workspace.trim();
+        const nextName = patch.name?.trim();
+        if (nextName && nextName !== (currentSummary?.name?.trim() ?? '')) {
+          updatePayload.name = nextName;
         }
-        if (patch.modelPrimary !== undefined) {
-          updatePayload.model = patch.modelPrimary ? patch.modelPrimary.trim() : null;
+        const nextEmoji =
+          patch.emoji !== undefined && patch.emoji !== null ? patch.emoji.trim() : undefined;
+        if (nextEmoji !== undefined && nextEmoji !== (currentSummary?.emoji?.trim() ?? '')) {
+          updatePayload.emoji = nextEmoji;
+        }
+        const nextWorkspace =
+          patch.workspace !== undefined && patch.workspace !== null
+            ? patch.workspace.trim()
+            : undefined;
+        if (nextWorkspace && nextWorkspace !== (currentSummary?.workspace?.trim() ?? '')) {
+          updatePayload.workspace = nextWorkspace;
         }
         if (Object.keys(updatePayload).length > 1) {
           await openclawWs.call('agents.update', updatePayload);

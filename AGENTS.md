@@ -39,3 +39,12 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Mandatory Completion Workflow
+
+- A fix or feature in `one-mash` is **NOT done** at file edit or `tsc --noEmit`. Unless the user explicitly says not to build/push, always complete the full pipeline:
+  1. Edit source
+  2. Run `npm run check`
+  3. `git commit` and `git push origin master` (triggers `.github/workflows/build.yml` -> GitHub Release `onemash-build-<run_number>`)
+  4. Wait for the GitHub Actions build to complete and download `app-release-arm64.apk` to `/storage/emulated/0/Download/app-release-arm64.apk`.
+- **Proactively persist obvious workflows:** Whenever a repeatable delivery/verification workflow is clear from the project setup or how the user works, record it in persistent rules/instructions right away without waiting to be asked.
