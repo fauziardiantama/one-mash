@@ -55,7 +55,7 @@ export const modelPickerStyles = StyleSheet.create({
   dropdownItemActive: { borderWidth: 1, borderColor: COLORS.brandPinkSoft },
   dropdownItemText: { color: COLORS.textPrimary, fontSize: 14, fontFamily: FONTS.bold },
   dropdownCount: { color: COLORS.textMuted, fontSize: 12, fontFamily: FONTS.regular },
-  modelScroll: { maxHeight: 175, marginBottom: SPACING.sm },
+  modelScroll: { maxHeight: 150, marginBottom: SPACING.sm },
   emptyText: { color: COLORS.textMuted, fontSize: 13, fontFamily: FONTS.regular, paddingVertical: SPACING.md },
   modelRow: {
     flexDirection: 'row',

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -72,6 +72,9 @@ export default function ModelPickerModal({
   const [draftMulti, setDraftMulti] = useState<string[]>(selectedModels);
   const [pendingRef, setPendingRef] = useState<string | null>(null);
   const wasVisibleRef = useRef(false);
+  const bodyScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollManualToView = () =>
+    requestAnimationFrame(() => bodyScrollRef.current?.scrollToEnd({ animated: true }));
 
   const groups = useMemo(
     () => (visible ? buildProviderModelGroups({ catalogModels, agentModels, configuredProviders }) : []),
@@ -212,6 +215,7 @@ export default function ModelPickerModal({
             />
 
             <ScrollView
+              ref={bodyScrollRef}
               style={styles.bodyScroll}
               nestedScrollEnabled
               keyboardShouldPersistTaps="handled"
@@ -245,7 +249,11 @@ export default function ModelPickerModal({
                   }
                   variant="card"
                   value={manualInput}
-                  onChangeText={setManualInput}
+                  onFocus={scrollManualToView}
+                  onChangeText={(txt) => {
+                    setManualInput(txt);
+                    if (txt.trim()) scrollManualToView();
+                  }}
                   placeholder={
                     activeProvider && activeProvider !== 'default'
                       ? 'mis. gpt-4.1'
