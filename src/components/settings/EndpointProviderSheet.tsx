@@ -202,7 +202,7 @@ export default function EndpointProviderSheet({
           placeholder={
             hasRedactedKey
               ? 'Sudah tersimpan (kosongkan jika tidak mengubah)'
-              : 'sk-... atau $ENV_VAR'
+              : 'Masukkan API key atau $ENV_VAR'
           }
           secureTextEntry={!apiKey.startsWith('$')}
           autoCapitalize="none"

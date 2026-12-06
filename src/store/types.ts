@@ -368,6 +368,7 @@ export interface OpenClawProvidersSlice {
     loading: boolean;
     saving: boolean;
     error: string | null;
+    scopeAgentId: string;
     wizard: {
       active: boolean;
       sessionId: string | null;
@@ -384,6 +385,7 @@ export interface OpenClawProvidersSlice {
       busy: boolean;
     };
     loadAll: (forceRefresh?: boolean) => Promise<void>;
+    setScopeAgentId: (agentId: string) => void;
     upsertEndpointProvider: (
       providerId: string,
       config: OpenClawEndpointProviderConfig,

@@ -10,6 +10,7 @@ import EndpointProviderSheet from '../../components/settings/EndpointProviderShe
 import OpenClawLoginWizardSheet from '../../components/settings/OpenClawLoginWizardSheet';
 import AppButton from '../../components/ui/AppButton';
 import AppInput from '../../components/ui/AppInput';
+import ChipSelector from '../../components/ui/ChipSelector';
 import FloatingHeader from '../../components/ui/FloatingHeader';
 import Icon from '../../components/ui/Icon';
 import InTreeBottomSheet from '../../components/ui/InTreeBottomSheet';
@@ -52,6 +53,10 @@ export default function OpenClawProvidersScreen() {
   const catalogModels = useStore((s) => s.openclawProviders.catalogModels);
   const defaultPrimary = useStore((s) => s.openclawProviders.defaultPrimaryModel);
   const defaultFallbacks = useStore((s) => s.openclawProviders.defaultFallbacks);
+  const scopeAgentId = useStore((s) => s.openclawProviders.scopeAgentId);
+  const setScopeAgentId = useStore((s) => s.openclawProviders.setScopeAgentId);
+  const agentsList = useStore((s) => s.agents.list);
+  const loadAgents = useStore((s) => s.agents.loadAgents);
   const loading = useStore((s) => s.openclawProviders.loading);
   const error = useStore((s) => s.openclawProviders.error);
   const loadAll = useStore((s) => s.openclawProviders.loadAll);
@@ -63,7 +68,17 @@ export default function OpenClawProvidersScreen() {
 
   useEffect(() => {
     loadAll().catch(() => {});
-  }, [loadAll]);
+    if (agentsList.length === 0) {
+      loadAgents().catch(() => {});
+    }
+  }, [loadAll, loadAgents, agentsList.length]);
+
+  const scopeOptions = [
+    { value: 'main', text: 'Global (main)' },
+    ...agentsList
+      .filter((a) => a.id !== 'main')
+      .map((a) => ({ value: a.id, text: a.name || a.id })),
+  ];
 
   const handleSaveApiKey = async () => {
     if (!apiKeyTarget || !apiKeyInput.trim()) return;
@@ -153,6 +168,17 @@ export default function OpenClawProvidersScreen() {
             setAddSheetOpen(true);
           }}
           style={styles.addBtn}
+        />
+
+        <ChipSelector
+          label={
+            scopeAgentId === 'main'
+              ? 'Scope Akses: Global (dibagikan ke semua agen)'
+              : `Scope Akses: Khusus @${scopeAgentId}`
+          }
+          options={scopeOptions}
+          selected={scopeAgentId}
+          onSelect={setScopeAgentId}
         />
 
         <Text style={styles.sectionTitle}>
@@ -276,7 +302,7 @@ export default function OpenClawProvidersScreen() {
           variant="card"
           value={apiKeyInput}
           onChangeText={setApiKeyInput}
-          placeholder="sk-..."
+          placeholder="Masukkan API key provider"
           secureTextEntry
           autoCapitalize="none"
         />

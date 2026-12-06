@@ -141,11 +141,19 @@ export const createOpenClawProvidersSlice: StateCreator<
       loading: false,
       saving: false,
       error: null,
+      scopeAgentId: 'main',
       wizard: { ...IDLE_OPENCLAW_WIZARD },
+
+      setScopeAgentId: (agentId: string) => {
+        const nextId = (agentId || 'main').trim() || 'main';
+        if (nextId === get().openclawProviders.scopeAgentId) return;
+        set((s) => ({ openclawProviders: { ...s.openclawProviders, scopeAgentId: nextId } }));
+        get().openclawProviders.loadAll(true).catch(() => {});
+      },
 
       loadAll: async (forceRefresh = false) => {
         set((s) => ({ openclawProviders: { ...s.openclawProviders, loading: true, error: null } }));
-        const agentId = get().agents.activeAgentId || 'main';
+        const agentId = get().openclawProviders.scopeAgentId || 'main';
         try {
           const [cfgRes, modelsRes, authRes] = await Promise.all([
             getOpenClawConfig(),
@@ -251,13 +259,13 @@ export const createOpenClawProvidersSlice: StateCreator<
       },
 
       setApiKey: async (provider: string, apiKey: string) => {
-        const agentId = get().agents.activeAgentId || 'main';
+        const agentId = get().openclawProviders.scopeAgentId || 'main';
         await setProviderApiKey(provider, apiKey, agentId);
         await get().openclawProviders.loadAll(true);
       },
 
       refreshAuth: async () => {
-        const agentId = get().agents.activeAgentId || 'main';
+        const agentId = get().openclawProviders.scopeAgentId || 'main';
         await refreshProviderAuth(agentId, 'update');
         await get().openclawProviders.loadAll(true);
       },
@@ -266,17 +274,17 @@ export const createOpenClawProvidersSlice: StateCreator<
         provider: string,
         options: { profileIds?: string[]; credentialType?: 'api_key' } = {},
       ) => {
-        const agentId = get().agents.activeAgentId || 'main';
+        const agentId = get().openclawProviders.scopeAgentId || 'main';
         await logoutProviderAuth(provider, { ...options, agentId });
         await get().openclawProviders.loadAll(true);
       },
 
       probeProvider: (provider: string) =>
-        probeProviderModel(provider, get().agents.activeAgentId || 'main'),
+        probeProviderModel(provider, get().openclawProviders.scopeAgentId || 'main'),
 
       startAuthLogin: async (authChoice: string, title?: string, authKind?: string) => {
         const sessionId = createWizardSessionId();
-        const agentId = get().agents.activeAgentId || 'main';
+        const agentId = get().openclawProviders.scopeAgentId || 'main';
         const { configuredProviders, providerCapabilities } = get().openclawProviders;
         loginBaselineProviderId = resolveProviderIdFromAuthChoice(authChoice, providerCapabilities);
         loginBaselineSnapshot = snapshotProviderAuthState(configuredProviders, loginBaselineProviderId);
