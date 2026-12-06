@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -7,23 +7,23 @@ import {
   Pressable,
   ScrollView,
   Text,
-  TouchableOpacity,
   useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../store';
-import { COLORS, SPACING } from '../../theme';
+import { SPACING } from '../../theme';
 import AppButton from './AppButton';
 import AppInput from './AppInput';
-import Icon from './Icon';
-import ModelPickerList from './ModelPickerList';
+import ModelPickerList, { ProviderDropdownSelector, SelectedModelSummary } from './ModelPickerList';
 import { modelPickerStyles as styles } from './modelPickerStyles';
 import {
   buildProviderModelGroups,
   extractProviderFromRef,
   resolveManualModelRef,
 } from './modelPickerUtils';
+
+const EMPTY_MODELS: string[] = [];
 
 export interface ModelPickerModalProps {
   visible: boolean;
@@ -48,7 +48,7 @@ export default function ModelPickerModal({
   subtitle,
   mode = 'single',
   selectedModel = '',
-  selectedModels = [],
+  selectedModels = EMPTY_MODELS,
   allowClear = false,
   clearLabel = 'Inherit Default',
   saving = false,
@@ -71,14 +71,18 @@ export default function ModelPickerModal({
   const [draftPrimary, setDraftPrimary] = useState(selectedModel);
   const [draftMulti, setDraftMulti] = useState<string[]>(selectedModels);
   const [pendingRef, setPendingRef] = useState<string | null>(null);
+  const wasVisibleRef = useRef(false);
 
   const groups = useMemo(
-    () => buildProviderModelGroups({ catalogModels, agentModels, configuredProviders }),
-    [catalogModels, agentModels, configuredProviders],
+    () => (visible ? buildProviderModelGroups({ catalogModels, agentModels, configuredProviders }) : []),
+    [visible, catalogModels, agentModels, configuredProviders],
   );
 
   useEffect(() => {
-    if (!visible) return;
+    const justOpened = visible && !wasVisibleRef.current;
+    wasVisibleRef.current = visible;
+    if (!justOpened) return;
+
     setDropdownOpen(false);
     setSearch('');
     setManualInput('');
@@ -86,15 +90,16 @@ export default function ModelPickerModal({
     setDraftMulti(selectedModels);
     setPendingRef(null);
 
+    const initialGroups = buildProviderModelGroups({ catalogModels, agentModels, configuredProviders });
     const fromSelected = extractProviderFromRef(selectedModel);
-    const matched = groups.find((g) => g.provider === fromSelected);
-    setActiveProvider(matched?.provider || groups[0]?.provider || '');
+    const matched = initialGroups.find((g) => g.provider === fromSelected);
+    setActiveProvider(matched?.provider || initialGroups[0]?.provider || '');
 
     if (catalogModels.length === 0 && agentModels.length === 0) {
       loadAgentModels().catch(() => {});
       loadOpenClawProviders().catch(() => {});
     }
-  }, [visible, selectedModel, selectedModels]);
+  }, [visible]);
 
   useEffect(() => {
     if (!visible || groups.length === 0) return;
@@ -104,6 +109,8 @@ export default function ModelPickerModal({
       setActiveProvider(matched?.provider || groups[0].provider);
     }
   }, [visible, groups, activeProvider, draftPrimary]);
+
+  const activeGroupCount = groups.find((g) => g.provider === activeProvider)?.models.length ?? 0;
 
   const filteredModels = useMemo(() => {
     const list = groups.find((g) => g.provider === activeProvider)?.models ?? [];
@@ -192,45 +199,56 @@ export default function ModelPickerModal({
             <Text style={styles.title}>{title}</Text>
             {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
 
+            <ProviderDropdownSelector
+              groups={groups}
+              activeProvider={activeProvider}
+              dropdownOpen={dropdownOpen}
+              onToggleDropdown={() => setDropdownOpen((v) => !v)}
+              onSelectProvider={(provider) => {
+                setActiveProvider(provider);
+                setDropdownOpen(false);
+                setSearch('');
+              }}
+            />
+
             <ScrollView
               style={styles.bodyScroll}
               nestedScrollEnabled
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
               bounces={false}>
-              <ModelPickerList
-                mode={mode}
-                groups={groups}
-                activeProvider={activeProvider}
-                dropdownOpen={dropdownOpen}
-                search={search}
-                filteredModels={filteredModels}
-                selectedModel={selectedModel}
-                draftPrimary={draftPrimary}
-                draftMulti={draftMulti}
-                pendingRef={pendingRef}
-                busy={busy}
-                onToggleDropdown={() => setDropdownOpen((v) => !v)}
-                onSelectProvider={(provider) => {
-                  setActiveProvider(provider);
-                  setDropdownOpen(false);
-                  setSearch('');
-                }}
-                onSearchChange={setSearch}
-                onPickSingle={handleSinglePick}
-                onPickPrimary={setDraftPrimary}
-                onToggleMulti={toggleFallback}
-              />
+              {!dropdownOpen ? (
+                <ModelPickerList
+                  mode={mode}
+                  activeProvider={activeProvider}
+                  currentCount={activeGroupCount}
+                  search={search}
+                  filteredModels={filteredModels}
+                  selectedModel={selectedModel}
+                  draftPrimary={draftPrimary}
+                  draftMulti={draftMulti}
+                  pendingRef={pendingRef}
+                  busy={busy}
+                  onSearchChange={setSearch}
+                  onPickSingle={handleSinglePick}
+                  onPickPrimary={setDraftPrimary}
+                  onToggleMulti={toggleFallback}
+                />
+              ) : null}
 
               <View style={styles.manualSection}>
                 <AppInput
-                  label="Input Manual Model ID"
+                  label={
+                    activeProvider && activeProvider !== 'default'
+                      ? `Input Manual Model ID (${activeProvider}/...)`
+                      : 'Input Manual Model ID'
+                  }
                   variant="card"
                   value={manualInput}
                   onChangeText={setManualInput}
                   placeholder={
                     activeProvider && activeProvider !== 'default'
-                      ? `mis. gpt-4.1 (${activeProvider})`
+                      ? 'mis. gpt-4.1'
                       : 'mis. github-copilot/gpt-4.1'
                   }
                   autoCapitalize="none"
@@ -272,28 +290,12 @@ export default function ModelPickerModal({
                 ) : null}
               </View>
 
-              {mode !== 'single' && (draftPrimary || draftMulti.length > 0) ? (
-                <View style={styles.summaryBox}>
-                  {mode === 'defaults' ? (
-                    <Text style={styles.summaryText} numberOfLines={1}>
-                      Primary: {draftPrimary || '(belum diset)'}
-                    </Text>
-                  ) : null}
-                  {draftMulti.length > 0 ? (
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll}>
-                      {draftMulti.map((fb) => (
-                        <TouchableOpacity
-                          key={fb}
-                          style={styles.selectedChip}
-                          onPress={() => toggleFallback(fb)}>
-                          <Text style={styles.selectedChipText}>{fb}</Text>
-                          <Icon name="x" size={12} color={COLORS.textPrimary} />
-                        </TouchableOpacity>
-                      ))}
-                    </ScrollView>
-                  ) : null}
-                </View>
-              ) : null}
+              <SelectedModelSummary
+                mode={mode}
+                draftPrimary={draftPrimary}
+                draftMulti={draftMulti}
+                onToggleMulti={toggleFallback}
+              />
             </ScrollView>
 
             <View style={styles.footer}>

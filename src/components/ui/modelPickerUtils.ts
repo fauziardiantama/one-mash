@@ -60,6 +60,10 @@ export function resolveManualModelRef(rawInput: string, activeProvider: string):
   const trimmed = rawInput.trim();
   if (!trimmed) return '';
   if (trimmed.includes('/')) return trimmed;
+  const parenMatch = /^([^\s()]+)\s*\(([^\s()]+)\)$/.exec(trimmed);
+  if (parenMatch) {
+    return `${parenMatch[2]}/${parenMatch[1]}`;
+  }
   if (activeProvider && activeProvider !== 'default') {
     return `${activeProvider}/${trimmed}`;
   }
