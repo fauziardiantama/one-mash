@@ -7,6 +7,7 @@ interface AppButtonProps {
   variant?: 'primary' | 'magenta' | 'secondary' | 'danger';
   loading?: boolean;
   disabled?: boolean;
+  singleLine?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -16,6 +17,7 @@ export default function AppButton({
   variant = 'primary',
   loading = false,
   disabled = false,
+  singleLine = false,
   style,
 }: AppButtonProps) {
   const isBusy = loading || disabled;
@@ -39,6 +41,8 @@ export default function AppButton({
         <ActivityIndicator color={spinnerColor} />
       ) : (
         <Text
+          numberOfLines={singleLine ? 1 : undefined}
+          adjustsFontSizeToFit={singleLine}
           style={[
             styles.label,
             variant === 'primary' && styles.labelDark,

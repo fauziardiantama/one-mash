@@ -53,7 +53,8 @@ export default function ChatHeader({
   return (
     <View style={styles.header} onLayout={onLayout}>
       <LinearGradient
-        colors={GRADIENTS.fadeTop}
+        colors={GRADIENTS.headerFadeTop}
+        locations={GRADIENTS.headerFadeLocations}
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
         style={StyleSheet.absoluteFill}

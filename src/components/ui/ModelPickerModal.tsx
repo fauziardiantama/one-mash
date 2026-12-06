@@ -8,10 +8,12 @@ import {
   ScrollView,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../store';
-import { COLORS } from '../../theme';
+import { COLORS, SPACING } from '../../theme';
 import AppButton from './AppButton';
 import AppInput from './AppInput';
 import Icon from './Icon';
@@ -54,6 +56,8 @@ export default function ModelPickerModal({
   onConfirmMulti,
   onConfirmDefaults,
 }: ModelPickerModalProps) {
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const catalogModels = useStore((s) => s.openclawProviders.catalogModels);
   const configuredProviders = useStore((s) => s.openclawProviders.configuredProviders);
   const loadOpenClawProviders = useStore((s) => s.openclawProviders.loadAll);
@@ -113,18 +117,21 @@ export default function ModelPickerModal({
   const busy = saving || pendingRef !== null;
   const resolvedManual = resolveManualModelRef(manualInput, activeProvider);
 
-  const handleSinglePick = async (ref: string | null) => {
-    if (!onConfirmSingle || busy) return;
-    setPendingRef(ref ?? '__clear__');
+  const runConfirm = async (key: string, errTitle: string, task: () => void | Promise<void>) => {
+    if (busy) return;
+    setPendingRef(key);
     try {
-      await onConfirmSingle(ref);
+      await task();
       onClose();
     } catch (err: unknown) {
-      Alert.alert('Gagal Memilih Model', err instanceof Error ? err.message : String(err));
+      Alert.alert(errTitle, err instanceof Error ? err.message : String(err));
     } finally {
       setPendingRef(null);
     }
   };
+
+  const handleSinglePick = (ref: string | null) =>
+    onConfirmSingle ? runConfirm(ref ?? '__clear__', 'Gagal Memilih Model', () => onConfirmSingle(ref)) : undefined;
 
   const toggleFallback = (ref: string) => {
     if (mode === 'defaults' && ref === draftPrimary) return;
@@ -152,36 +159,17 @@ export default function ModelPickerModal({
   };
 
   const handleSaveMultiOrDefaults = async () => {
-    if (busy) return;
     if (mode === 'multi' && onConfirmMulti) {
-      setPendingRef('__save__');
-      try {
-        await onConfirmMulti(draftMulti);
-        onClose();
-      } catch (err: unknown) {
-        Alert.alert('Gagal Menyimpan', err instanceof Error ? err.message : String(err));
-      } finally {
-        setPendingRef(null);
-      }
-      return;
-    }
-    if (mode === 'defaults' && onConfirmDefaults) {
-      if (!draftPrimary.trim()) {
+      await runConfirm('__save__', 'Gagal Menyimpan', () => onConfirmMulti(draftMulti));
+    } else if (mode === 'defaults' && onConfirmDefaults) {
+      const trimmed = draftPrimary.trim();
+      if (!trimmed) {
         Alert.alert('Input Kurang', 'Pilih minimal 1 Primary Model.');
         return;
       }
-      setPendingRef('__save__');
-      try {
-        await onConfirmDefaults(
-          draftPrimary.trim(),
-          draftMulti.filter((f) => f !== draftPrimary.trim()),
-        );
-        onClose();
-      } catch (err: unknown) {
-        Alert.alert('Gagal Menyimpan', err instanceof Error ? err.message : String(err));
-      } finally {
-        setPendingRef(null);
-      }
+      await runConfirm('__save__', 'Gagal Menyimpan', () =>
+        onConfirmDefaults(trimmed, draftMulti.filter((f) => f !== trimmed)),
+      );
     }
   };
 
@@ -191,105 +179,122 @@ export default function ModelPickerModal({
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardWrap}>
         <Pressable style={styles.backdrop} onPress={onClose}>
-          <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
+          <Pressable
+            style={[
+              styles.sheet,
+              {
+                paddingBottom: Math.max(insets.bottom, SPACING.md) + SPACING.md,
+                maxHeight: Math.round(windowHeight - insets.top - SPACING.md),
+              },
+            ]}
+            onPress={(e) => e.stopPropagation()}>
             <View style={styles.grabber} />
             <Text style={styles.title}>{title}</Text>
             {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
 
-            <ModelPickerList
-              mode={mode}
-              groups={groups}
-              activeProvider={activeProvider}
-              dropdownOpen={dropdownOpen}
-              search={search}
-              filteredModels={filteredModels}
-              selectedModel={selectedModel}
-              draftPrimary={draftPrimary}
-              draftMulti={draftMulti}
-              pendingRef={pendingRef}
-              busy={busy}
-              onToggleDropdown={() => setDropdownOpen((v) => !v)}
-              onSelectProvider={(provider) => {
-                setActiveProvider(provider);
-                setDropdownOpen(false);
-                setSearch('');
-              }}
-              onSearchChange={setSearch}
-              onPickSingle={handleSinglePick}
-              onPickPrimary={setDraftPrimary}
-              onToggleMulti={toggleFallback}
-            />
-
-            <View style={styles.manualSection}>
-              <AppInput
-                label="Input Manual Model ID"
-                variant="card"
-                value={manualInput}
-                onChangeText={setManualInput}
-                placeholder={
-                  activeProvider && activeProvider !== 'default'
-                    ? `mis. gpt-4.1 atau ${activeProvider}/gpt-4.1`
-                    : 'mis. github-copilot/gpt-4.1'
-                }
-                autoCapitalize="none"
+            <ScrollView
+              style={styles.bodyScroll}
+              nestedScrollEnabled
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              bounces={false}>
+              <ModelPickerList
+                mode={mode}
+                groups={groups}
+                activeProvider={activeProvider}
+                dropdownOpen={dropdownOpen}
+                search={search}
+                filteredModels={filteredModels}
+                selectedModel={selectedModel}
+                draftPrimary={draftPrimary}
+                draftMulti={draftMulti}
+                pendingRef={pendingRef}
+                busy={busy}
+                onToggleDropdown={() => setDropdownOpen((v) => !v)}
+                onSelectProvider={(provider) => {
+                  setActiveProvider(provider);
+                  setDropdownOpen(false);
+                  setSearch('');
+                }}
+                onSearchChange={setSearch}
+                onPickSingle={handleSinglePick}
+                onPickPrimary={setDraftPrimary}
+                onToggleMulti={toggleFallback}
               />
-              {resolvedManual ? (
-                <View style={styles.manualActions}>
-                  {mode === 'single' ? (
-                    <AppButton
-                      label={`Gunakan ${resolvedManual}`}
-                      variant="secondary"
-                      loading={pendingRef === resolvedManual}
-                      onPress={() => handleManualAction('single')}
-                    />
-                  ) : mode === 'multi' ? (
-                    <AppButton
-                      label={`+ Tambah ${resolvedManual}`}
-                      variant="secondary"
-                      onPress={() => handleManualAction('fallback')}
-                    />
-                  ) : (
-                    <View style={styles.rowGap}>
+
+              <View style={styles.manualSection}>
+                <AppInput
+                  label="Input Manual Model ID"
+                  variant="card"
+                  value={manualInput}
+                  onChangeText={setManualInput}
+                  placeholder={
+                    activeProvider && activeProvider !== 'default'
+                      ? `mis. gpt-4.1 (${activeProvider})`
+                      : 'mis. github-copilot/gpt-4.1'
+                  }
+                  autoCapitalize="none"
+                />
+                {resolvedManual ? (
+                  <View style={styles.manualActions}>
+                    {mode === 'single' ? (
                       <AppButton
-                        label="Set Primary"
+                        label={`Gunakan ${resolvedManual}`}
                         variant="secondary"
-                        onPress={() => handleManualAction('primary')}
-                        style={styles.flexBtn}
+                        loading={pendingRef === resolvedManual}
+                        onPress={() => handleManualAction('single')}
                       />
+                    ) : mode === 'multi' ? (
                       <AppButton
-                        label="+ Fallback"
+                        label={`+ Tambah ${resolvedManual}`}
                         variant="secondary"
                         onPress={() => handleManualAction('fallback')}
-                        style={styles.flexBtn}
                       />
-                    </View>
-                  )}
-                </View>
-              ) : null}
-            </View>
-
-            {mode !== 'single' && (draftPrimary || draftMulti.length > 0) ? (
-              <View style={styles.summaryBox}>
-                {mode === 'defaults' ? (
-                  <Text style={styles.summaryText} numberOfLines={1}>
-                    Primary: {draftPrimary || '(belum diset)'}
-                  </Text>
-                ) : null}
-                {draftMulti.length > 0 ? (
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll}>
-                    {draftMulti.map((fb) => (
-                      <TouchableOpacity
-                        key={fb}
-                        style={styles.selectedChip}
-                        onPress={() => toggleFallback(fb)}>
-                        <Text style={styles.selectedChipText}>{fb}</Text>
-                        <Icon name="x" size={12} color={COLORS.textPrimary} />
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
+                    ) : (
+                      <View style={styles.rowGap}>
+                        <AppButton
+                          label="Set Primary"
+                          variant="secondary"
+                          onPress={() => handleManualAction('primary')}
+                          style={styles.flexBtn}
+                          singleLine
+                        />
+                        <AppButton
+                          label="+ Fallback"
+                          variant="secondary"
+                          onPress={() => handleManualAction('fallback')}
+                          style={styles.flexBtn}
+                          singleLine
+                        />
+                      </View>
+                    )}
+                  </View>
                 ) : null}
               </View>
-            ) : null}
+
+              {mode !== 'single' && (draftPrimary || draftMulti.length > 0) ? (
+                <View style={styles.summaryBox}>
+                  {mode === 'defaults' ? (
+                    <Text style={styles.summaryText} numberOfLines={1}>
+                      Primary: {draftPrimary || '(belum diset)'}
+                    </Text>
+                  ) : null}
+                  {draftMulti.length > 0 ? (
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll}>
+                      {draftMulti.map((fb) => (
+                        <TouchableOpacity
+                          key={fb}
+                          style={styles.selectedChip}
+                          onPress={() => toggleFallback(fb)}>
+                          <Text style={styles.selectedChipText}>{fb}</Text>
+                          <Icon name="x" size={12} color={COLORS.textPrimary} />
+                        </TouchableOpacity>
+                      ))}
+                    </ScrollView>
+                  ) : null}
+                </View>
+              ) : null}
+            </ScrollView>
 
             <View style={styles.footer}>
               {mode === 'single' && allowClear ? (
@@ -299,6 +304,7 @@ export default function ModelPickerModal({
                   loading={pendingRef === '__clear__'}
                   onPress={() => handleSinglePick(null)}
                   style={styles.flexBtn}
+                  singleLine
                 />
               ) : null}
               {mode !== 'single' ? (
@@ -308,9 +314,16 @@ export default function ModelPickerModal({
                   loading={busy}
                   onPress={handleSaveMultiOrDefaults}
                   style={styles.flexBtn}
+                  singleLine
                 />
               ) : (
-                <AppButton label="Tutup" variant="secondary" onPress={onClose} style={styles.flexBtn} />
+                <AppButton
+                  label="Tutup"
+                  variant="secondary"
+                  onPress={onClose}
+                  style={styles.flexBtn}
+                  singleLine
+                />
               )}
             </View>
           </Pressable>

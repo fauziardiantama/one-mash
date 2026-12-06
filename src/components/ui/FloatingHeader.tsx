@@ -34,7 +34,8 @@ export default function FloatingHeader({
   return (
     <View style={[styles.header, { zIndex }]} onLayout={onLayout}>
       <LinearGradient
-        colors={GRADIENTS.fadeTop}
+        colors={GRADIENTS.headerFadeTop}
+        locations={GRADIENTS.headerFadeLocations}
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
         style={StyleSheet.absoluteFill}

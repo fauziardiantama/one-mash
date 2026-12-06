@@ -127,11 +127,16 @@ export default function ModelPickerList({
                     ) : mode === 'single' && isPrimary ? (
                       <Icon name="check" size={16} color={COLORS.brandPinkSoft} />
                     ) : mode === 'multi' ? (
-                      <Icon
-                        name={isMultiPicked ? 'check-square' : 'square'}
-                        size={16}
-                        color={isMultiPicked ? COLORS.brandPinkSoft : COLORS.textMuted}
-                      />
+                      <TouchableOpacity
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        disabled={busy}
+                        onPress={() => onToggleMulti(item.ref)}>
+                        <Icon
+                          name={isMultiPicked ? 'check-square' : 'square'}
+                          size={16}
+                          color={isMultiPicked ? COLORS.brandPinkSoft : COLORS.textMuted}
+                        />
+                      </TouchableOpacity>
                     ) : mode === 'defaults' && !isPrimary ? (
                       <TouchableOpacity
                         style={[styles.fbChip, isMultiPicked && styles.fbChipActive]}

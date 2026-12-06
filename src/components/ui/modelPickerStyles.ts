@@ -14,11 +14,10 @@ export const modelPickerStyles = StyleSheet.create({
     borderTopRightRadius: RADII.xxl,
     paddingHorizontal: SPACING.xl,
     paddingTop: SPACING.md,
-    paddingBottom: SPACING.xxl,
     borderWidth: 1,
     borderColor: COLORS.border,
-    maxHeight: '88%',
   },
+  bodyScroll: { flexShrink: 1 },
   grabber: {
     width: 36,
     height: 4,

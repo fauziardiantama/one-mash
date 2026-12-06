@@ -65,4 +65,6 @@ export const COLORS = {
 export const GRADIENTS = {
   fadeTop: [COLORS.gradientOpaque, COLORS.gradientTransparent] as const,
   fadeBottom: [COLORS.gradientTransparent, COLORS.gradientOpaque] as const,
+  headerFadeTop: [COLORS.gradientOpaque, COLORS.gradientOpaque, COLORS.gradientTransparent] as const,
+  headerFadeLocations: [0, 0.76, 1] as const,
 };
