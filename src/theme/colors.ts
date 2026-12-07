@@ -60,6 +60,15 @@ export const COLORS = {
   overlayScrimHeavy: 'rgba(0, 0, 0, 0.6)',
   gradientOpaque: 'rgba(0, 0, 0, 1)',
   gradientTransparent: 'rgba(0, 0, 0, 0)',
+
+  // Markdown
+  markdownCodeBg: '#121212',
+  markdownInlineCodeBg: '#1C1C1E',
+  markdownBlockquoteBg: '#1C1C1E',
+  markdownTableHeaderBg: '#1C1C1E',
+  markdownUserSurface: 'rgba(0, 0, 0, 0.22)',
+  markdownUserSurfaceSoft: 'rgba(0, 0, 0, 0.14)',
+  markdownUserBorder: 'rgba(255, 255, 255, 0.28)',
 } as const;
 
 export const GRADIENTS = {

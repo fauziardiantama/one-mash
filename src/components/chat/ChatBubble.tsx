@@ -1,9 +1,9 @@
 import { useRef } from 'react';
 import { Animated, PanResponder, StyleSheet, Text, View } from 'react-native';
-import Markdown from 'react-native-markdown-display';
 import type { ReplyTarget } from '../../store/types';
-import { CHAT_MARKDOWN_STYLE, COLORS, FONTS, LAYOUT, RADII, SPACING } from '../../theme';
+import { COLORS, FONTS, LAYOUT, RADII, SPACING } from '../../theme';
 import Icon from '../ui/Icon';
+import ChatMarkdown from './ChatMarkdown';
 
 interface ChatBubbleProps {
   role: 'user' | 'ai';
@@ -86,7 +86,7 @@ export default function ChatBubble({
         <Animated.View style={[styles.dragIcon, { opacity: dragIconOpacity }]} pointerEvents="none">
           <Icon name="corner-up-left" size={20} color={COLORS.textMuted} />
         </Animated.View>
-        <Markdown style={CHAT_MARKDOWN_STYLE}>{text}</Markdown>
+        <ChatMarkdown role={role} text={text} />
       </Animated.View>
     </View>
   );
