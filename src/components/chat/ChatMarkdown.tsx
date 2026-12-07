@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Markdown, {
   type ASTNode,
   MarkdownIt,
@@ -10,8 +10,10 @@ import {
   type ChatMarkdownRole,
   COLORS,
   FONTS,
+  RADII,
   SPACING,
 } from '../../theme';
+import { markdownMathPlugin } from './markdownMathPlugin';
 
 interface ChatMarkdownProps {
   role: ChatMarkdownRole;
@@ -23,7 +25,7 @@ type CodeBlockNode = ASTNode & { sourceInfo?: string };
 const markdownItInstance = MarkdownIt({
   typographer: true,
   linkify: true,
-});
+}).use(markdownMathPlugin);
 
 function trimTrailingNewline(content: string): string {
   return content.endsWith('\n') ? content.slice(0, -1) : content;
@@ -46,19 +48,38 @@ function renderCodeBlock(
           {lang}
         </Text>
       ) : null}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        nestedScrollEnabled>
-        <Text
-          style={[
-            inheritedStyles,
-            localStyles.codeText,
-            isUser ? localStyles.codeTextUser : localStyles.codeTextAi,
-          ]}>
-          {content}
-        </Text>
-      </ScrollView>
+      <Text
+        style={[
+          inheritedStyles,
+          localStyles.codeText,
+          isUser ? localStyles.codeTextUser : localStyles.codeTextAi,
+        ]}>
+        {content}
+      </Text>
+    </View>
+  );
+}
+
+function renderMathBlock(
+  node: ASTNode,
+  role: ChatMarkdownRole,
+): ReactNode {
+  const content = typeof node.content === 'string' ? node.content.trim() : '';
+  const isUser = role === 'user';
+
+  return (
+    <View
+      key={node.key}
+      style={[
+        localStyles.mathBox,
+        isUser ? localStyles.mathBoxUser : localStyles.mathBoxAi,
+      ]}>
+      <Text style={[localStyles.mathLabel, isUser ? localStyles.codeLangUser : localStyles.codeLangAi]}>
+        MATH
+      </Text>
+      <Text style={[localStyles.mathText, isUser ? localStyles.codeTextUser : localStyles.codeTextAi]}>
+        {content}
+      </Text>
     </View>
   );
 }
@@ -69,6 +90,7 @@ function createChatMarkdownRules(role: ChatMarkdownRole): RenderRules {
       renderCodeBlock(node as CodeBlockNode, role, styles._VIEW_SAFE_fence, inheritedStyles),
     code_block: (node, _children, _parentNodes, styles, inheritedStyles = {}) =>
       renderCodeBlock(node as CodeBlockNode, role, styles._VIEW_SAFE_code_block, inheritedStyles),
+    math_block: (node) => renderMathBlock(node, role),
     paragraph: (node, children, parentNodes, styles) => {
       const siblings = parentNodes[0]?.children;
       const isLast =
@@ -127,5 +149,32 @@ const localStyles = StyleSheet.create({
   },
   codeTextUser: {
     color: COLORS.textPrimary,
+  },
+  mathBox: {
+    borderWidth: 1,
+    borderRadius: RADII.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    marginVertical: SPACING.xs,
+  },
+  mathBoxAi: {
+    backgroundColor: COLORS.markdownCodeBg,
+    borderColor: COLORS.borderMedium,
+  },
+  mathBoxUser: {
+    backgroundColor: COLORS.markdownUserSurface,
+    borderColor: COLORS.markdownUserBorder,
+  },
+  mathLabel: {
+    fontFamily: FONTS.bold,
+    fontSize: 10,
+    letterSpacing: 0.6,
+    marginBottom: SPACING.xs,
+  },
+  mathText: {
+    fontFamily: FONTS.mono,
+    fontSize: 13,
+    lineHeight: 20,
+    textAlign: 'center',
   },
 });

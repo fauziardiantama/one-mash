@@ -112,6 +112,7 @@ export function createChatMarkdownStyle(role: ChatMarkdownRole): ChatMarkdownSty
       borderWidth: 1,
       borderColor: borderCol,
       borderRadius: 5,
+      padding: 0,
       paddingHorizontal: 5,
       paddingVertical: 1,
       fontFamily: FONTS.mono,
