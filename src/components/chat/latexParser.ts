@@ -262,3 +262,53 @@ class LatexScanner {
 export function parseLatex(src: string): MathNode[] {
   return new LatexScanner(src.trim()).parseSequence();
 }
+
+const SUPERSCRIPT_MAP: Record<string, string> = {
+  '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹',
+  '+': '⁺', '-': '⁻', '−': '⁻', '=': '⁼', '(': '⁽', ')': '⁾', n: 'ⁿ', i: 'ⁱ', x: 'ˣ', y: 'ʸ',
+};
+
+const SUBSCRIPT_MAP: Record<string, string> = {
+  '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉',
+  '+': '₊', '-': '₋', '−': '₋', '=': '₌', '(': '₍', ')': '₎', a: 'ₐ', e: 'ₑ', i: 'ᵢ', k: 'ₖ', n: 'ₙ', x: 'ₓ',
+};
+
+function mapChars(str: string, table: Record<string, string>, fallbackPrefix: string): string {
+  const chars = [...str];
+  return chars.every((c) => table[c] !== undefined)
+    ? chars.map((c) => table[c]).join('')
+    : `${fallbackPrefix}${str}`;
+}
+
+export function nodesToInlineString(nodes: MathNode[]): string {
+  return nodes
+    .map((n) => {
+      switch (n.type) {
+        case 'text':
+        case 'symbol':
+          return n.value;
+        case 'space':
+          return ' ';
+        case 'group':
+          return nodesToInlineString(n.children);
+        case 'frac':
+          return `(${nodesToInlineString(n.num)})/(${nodesToInlineString(n.den)})`;
+        case 'sqrt': {
+          const idx = n.index ? mapChars(nodesToInlineString(n.index), SUPERSCRIPT_MAP, '') : '';
+          return `${idx}√(${nodesToInlineString(n.body)})`;
+        }
+        case 'bigop': {
+          const sub = n.sub ? mapChars(nodesToInlineString(n.sub), SUBSCRIPT_MAP, '_') : '';
+          const sup = n.sup ? mapChars(nodesToInlineString(n.sup), SUPERSCRIPT_MAP, '^') : '';
+          return `${n.op}${sub}${sup}`;
+        }
+        case 'script': {
+          const base = nodesToInlineString([n.base]);
+          const sub = n.sub ? mapChars(nodesToInlineString(n.sub), SUBSCRIPT_MAP, '_') : '';
+          const sup = n.sup ? mapChars(nodesToInlineString(n.sup), SUPERSCRIPT_MAP, '^') : '';
+          return `${base}${sub}${sup}`;
+        }
+      }
+    })
+    .join('');
+}

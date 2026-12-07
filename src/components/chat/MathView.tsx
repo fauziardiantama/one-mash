@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { type ChatMarkdownRole, COLORS, FONTS, RADII, SPACING } from '../../theme';
-import { type MathNode, parseLatex } from './latexParser';
+import { type MathNode, nodesToInlineString, parseLatex } from './latexParser';
 
 interface MathViewProps {
   latex: string;
@@ -9,100 +9,12 @@ interface MathViewProps {
   display?: boolean;
 }
 
-const SUPERSCRIPT_MAP: Record<string, string> = {
-  '0': '⁰',
-  '1': '¹',
-  '2': '²',
-  '3': '³',
-  '4': '⁴',
-  '5': '⁵',
-  '6': '⁶',
-  '7': '⁷',
-  '8': '⁸',
-  '9': '⁹',
-  '+': '⁺',
-  '-': '⁻',
-  '−': '⁻',
-  '=': '⁼',
-  '(': '⁽',
-  ')': '⁾',
-  n: 'ⁿ',
-  i: 'ⁱ',
-  x: 'ˣ',
-  y: 'ʸ',
-};
-
-const SUBSCRIPT_MAP: Record<string, string> = {
-  '0': '₀',
-  '1': '₁',
-  '2': '₂',
-  '3': '₃',
-  '4': '₄',
-  '5': '₅',
-  '6': '₆',
-  '7': '₇',
-  '8': '₈',
-  '9': '₉',
-  '+': '₊',
-  '-': '₋',
-  '−': '₋',
-  '=': '₌',
-  '(': '₍',
-  ')': '₎',
-  a: 'ₐ',
-  e: 'ₑ',
-  i: 'ᵢ',
-  k: 'ₖ',
-  n: 'ₙ',
-  x: 'ₓ',
-};
-
-function mapChars(str: string, table: Record<string, string>, fallbackPrefix: string): string {
-  const chars = [...str];
-  if (chars.every((c) => table[c] !== undefined)) {
-    return chars.map((c) => table[c]).join('');
-  }
-  return `${fallbackPrefix}${str}`;
-}
-
-function nodesToInlineString(nodes: MathNode[]): string {
-  return nodes
-    .map((n) => {
-      switch (n.type) {
-        case 'text':
-        case 'symbol':
-          return n.value;
-        case 'space':
-          return ' ';
-        case 'group':
-          return nodesToInlineString(n.children);
-        case 'frac':
-          return `(${nodesToInlineString(n.num)})/(${nodesToInlineString(n.den)})`;
-        case 'sqrt': {
-          const idx = n.index ? `${mapChars(nodesToInlineString(n.index), SUPERSCRIPT_MAP, '')}` : '';
-          return `${idx}√(${nodesToInlineString(n.body)})`;
-        }
-        case 'bigop': {
-          const sub = n.sub ? mapChars(nodesToInlineString(n.sub), SUBSCRIPT_MAP, '_') : '';
-          const sup = n.sup ? mapChars(nodesToInlineString(n.sup), SUPERSCRIPT_MAP, '^') : '';
-          return `${n.op}${sub}${sup}`;
-        }
-        case 'script': {
-          const base = nodesToInlineString([n.base]);
-          const sub = n.sub ? mapChars(nodesToInlineString(n.sub), SUBSCRIPT_MAP, '_') : '';
-          const sup = n.sup ? mapChars(nodesToInlineString(n.sup), SUPERSCRIPT_MAP, '^') : '';
-          return `${base}${sub}${sup}`;
-        }
-      }
-    })
-    .join('');
-}
-
 function renderDisplayNodes(
   nodes: MathNode[],
   textStyle: object,
   smallStyle: object,
-  barStyle: object,
+  barColorStyle: object,
+  borderColorStyle: object,
   keyPrefix: string,
 ): ReactNode[] {
   return nodes.map((node, i) => {
@@ -129,18 +41,18 @@ function renderDisplayNodes(
       case 'group':
         return (
           <View key={key} style={styles.row}>
-            {renderDisplayNodes(node.children, textStyle, smallStyle, barStyle, key)}
+            {renderDisplayNodes(node.children, textStyle, smallStyle, barColorStyle, borderColorStyle, key)}
           </View>
         );
       case 'frac':
         return (
           <View key={key} style={styles.fracCol}>
             <View style={styles.row}>
-              {renderDisplayNodes(node.num, smallStyle, smallStyle, barStyle, `${key}-n`)}
+              {renderDisplayNodes(node.num, smallStyle, smallStyle, barColorStyle, borderColorStyle, `${key}-n`)}
             </View>
-            <View style={[styles.fracBar, barStyle]} />
+            <View style={[styles.fracBar, barColorStyle]} />
             <View style={styles.row}>
-              {renderDisplayNodes(node.den, smallStyle, smallStyle, barStyle, `${key}-d`)}
+              {renderDisplayNodes(node.den, smallStyle, smallStyle, barColorStyle, borderColorStyle, `${key}-d`)}
             </View>
           </View>
         );
@@ -149,12 +61,12 @@ function renderDisplayNodes(
           <View key={key} style={styles.sqrtRow}>
             {node.index ? (
               <View style={styles.sqrtIndex}>
-                {renderDisplayNodes(node.index, smallStyle, smallStyle, barStyle, `${key}-i`)}
+                {renderDisplayNodes(node.index, smallStyle, smallStyle, barColorStyle, borderColorStyle, `${key}-i`)}
               </View>
             ) : null}
             <Text style={[textStyle, styles.sqrtGlyph]}>√</Text>
-            <View style={[styles.sqrtBody, barStyle]}>
-              {renderDisplayNodes(node.body, textStyle, smallStyle, barStyle, `${key}-b`)}
+            <View style={[styles.sqrtBody, borderColorStyle]}>
+              {renderDisplayNodes(node.body, textStyle, smallStyle, barColorStyle, borderColorStyle, `${key}-b`)}
             </View>
           </View>
         );
@@ -163,13 +75,13 @@ function renderDisplayNodes(
           <View key={key} style={styles.bigOpCol}>
             {node.sup ? (
               <View style={styles.row}>
-                {renderDisplayNodes(node.sup, smallStyle, smallStyle, barStyle, `${key}-sup`)}
+                {renderDisplayNodes(node.sup, smallStyle, smallStyle, barColorStyle, borderColorStyle, `${key}-sup`)}
               </View>
             ) : null}
             <Text style={[textStyle, styles.bigOpGlyph]}>{node.op}</Text>
             {node.sub ? (
               <View style={styles.row}>
-                {renderDisplayNodes(node.sub, smallStyle, smallStyle, barStyle, `${key}-sub`)}
+                {renderDisplayNodes(node.sub, smallStyle, smallStyle, barColorStyle, borderColorStyle, `${key}-sub`)}
               </View>
             ) : null}
           </View>
@@ -177,15 +89,15 @@ function renderDisplayNodes(
       case 'script':
         return (
           <View key={key} style={styles.scriptRow}>
-            {renderDisplayNodes([node.base], textStyle, smallStyle, barStyle, `${key}-base`)}
+            {renderDisplayNodes([node.base], textStyle, smallStyle, barColorStyle, borderColorStyle, `${key}-base`)}
             {node.sup ? (
               <View style={styles.supWrap}>
-                {renderDisplayNodes(node.sup, smallStyle, smallStyle, barStyle, `${key}-sup`)}
+                {renderDisplayNodes(node.sup, smallStyle, smallStyle, barColorStyle, borderColorStyle, `${key}-sup`)}
               </View>
             ) : null}
             {node.sub ? (
               <View style={styles.subWrap}>
-                {renderDisplayNodes(node.sub, smallStyle, smallStyle, barStyle, `${key}-sub`)}
+                {renderDisplayNodes(node.sub, smallStyle, smallStyle, barColorStyle, borderColorStyle, `${key}-sub`)}
               </View>
             ) : null}
           </View>
@@ -208,12 +120,13 @@ export default function MathView({ latex, role, display = false }: MathViewProps
 
   const textStyle = isUser ? styles.displayTextUser : styles.displayTextAi;
   const smallStyle = isUser ? styles.smallTextUser : styles.smallTextAi;
-  const barStyle = isUser ? styles.barUser : styles.barAi;
+  const barColorStyle = isUser ? styles.barUser : styles.barAi;
+  const borderColorStyle = isUser ? styles.borderUser : styles.borderAi;
 
   return (
     <View style={[styles.card, isUser ? styles.cardUser : styles.cardAi]}>
       <View style={styles.formulaRow}>
-        {renderDisplayNodes(ast, textStyle, smallStyle, barStyle, 'm')}
+        {renderDisplayNodes(ast, textStyle, smallStyle, barColorStyle, borderColorStyle, 'm')}
       </View>
     </View>
   );
@@ -281,12 +194,16 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
   barAi: {
-    borderColor: COLORS.textSecondary,
     backgroundColor: COLORS.textSecondary,
   },
   barUser: {
-    borderColor: COLORS.textPrimary,
     backgroundColor: COLORS.textPrimary,
+  },
+  borderAi: {
+    borderColor: COLORS.textSecondary,
+  },
+  borderUser: {
+    borderColor: COLORS.textPrimary,
   },
   bigOpCol: {
     alignItems: 'center',
@@ -333,11 +250,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   supWrap: {
-    marginBottom: 9,
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    marginTop: -4,
     marginLeft: 1,
   },
   subWrap: {
-    marginTop: 7,
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-end',
+    marginBottom: -4,
     marginLeft: 1,
   },
 });
