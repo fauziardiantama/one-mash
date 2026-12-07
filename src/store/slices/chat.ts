@@ -9,24 +9,37 @@ import {
   type PostGroupMessageResponse,
 } from '../../api';
 import { injectCharacterFirstMessage } from '../../api/modules/characters';
-import type { AppStore, ChatMessage, ChatSlice, SessionSummary, ToolActivityItem } from '../types';
+import type { AppStore, ChatMessage, ChatSlice } from '../types';
+import {
+  MAIN_CHAT_SESSION_KEY,
+  NOTIFICATION_HISTORY_SESSION_KEY,
+  RunSeqTracker,
+  extractReplyToId,
+  extractSessionIdSuffix,
+  extractTextContent,
+  extractToolActivities,
+  isHiddenSystemSessionKey,
+  isSilentReply,
+  parseSessionRow,
+  projectHistoryMessages,
+  resolveReplyTargets,
+  type OpenClawHistoryMsg,
+  type OpenClawHistoryResponse,
+  type OpenClawSessionRow,
+  type OpenClawSessionsChangedEvent,
+} from './chatProtocol';
+
+export { MAIN_CHAT_SESSION_KEY, NOTIFICATION_HISTORY_SESSION_KEY, extractSessionIdSuffix, isHiddenSystemSessionKey };
 
 let wsBound = false;
 let groupPollTimer: ReturnType<typeof setTimeout> | null = null;
-let directSyncTimer: ReturnType<typeof setTimeout> | null = null;
-let lastDirectEventAt = 0;
+let subscribedSessionKey: string | null = null;
+const runSeqTracker = new RunSeqTracker();
 
 function stopGroupPoll(): void {
   if (groupPollTimer) {
     clearTimeout(groupPollTimer);
     groupPollTimer = null;
-  }
-}
-
-function stopDirectSync(): void {
-  if (directSyncTimer) {
-    clearTimeout(directSyncTimer);
-    directSyncTimer = null;
   }
 }
 
@@ -38,34 +51,6 @@ function mapGroupHistory(groupId: string, history: GroupMessageItem[] = []): Cha
     text: h.text || '',
     createdAt: h.ts || h.createdAt,
   }));
-}
-
-export const MAIN_CHAT_SESSION_KEY = 'agent:main:main';
-export const NOTIFICATION_HISTORY_SESSION_KEY = 'agent:main:notification-history';
-
-export function extractSessionIdSuffix(key: string): string {
-  const trimmed = key.trim();
-  if (!trimmed.toLowerCase().startsWith('agent:')) return trimmed;
-  const parts = trimmed.split(':');
-  return parts.length >= 3 ? parts.slice(2).join(':') : trimmed;
-}
-
-export function isHiddenSystemSessionKey(key: string): boolean {
-  const normalized = key.trim().toLowerCase();
-  const suffix = extractSessionIdSuffix(normalized);
-  return (
-    suffix === 'main' ||
-    suffix === 'main-chat' ||
-    suffix === 'notification-history' ||
-    suffix === 'notifications' ||
-    suffix.startsWith('group-') ||
-    suffix.startsWith('group:') ||
-    suffix.startsWith('cron:') ||
-    suffix.startsWith('subagent:') ||
-    suffix.startsWith('hook:') ||
-    suffix.startsWith('acp:') ||
-    suffix.startsWith('run:')
-  );
 }
 
 function resolveDefaultSessionKey(agentId: string, state: AppStore): string {
@@ -93,55 +78,8 @@ async function maybeInjectCharacterFirstMessage(
   await injectCharacterFirstMessage(agentId, sessionKey).catch(() => {});
 }
 
-interface OpenClawHistoryMsg {
-  role?: string;
-  content?: string | Array<{ type?: string; text?: string; name?: string; arguments?: unknown; [k: string]: unknown }>;
-  timestamp?: number;
-  id?: string;
-}
-
-function extractTextContent(content: OpenClawHistoryMsg['content']): string {
-  if (typeof content === 'string') return content;
-  if (!Array.isArray(content)) return '';
-  return content
-    .filter((b) => (b.type === 'text' || !b.type) && typeof b.text === 'string')
-    .map((b) => b.text as string)
-    .join('');
-}
-
-function formatShortTime(ts?: number): string {
-  const d = ts ? new Date(ts) : new Date();
-  if (Number.isNaN(d.getTime())) return '';
-  let h = d.getHours();
-  const m = String(d.getMinutes()).padStart(2, '0');
-  const ampm = h >= 12 ? 'pm' : 'am';
-  h = h % 12 || 12;
-  return `${String(h).padStart(2, '0')}:${m}${ampm}`;
-}
-
-function extractToolActivities(rawMessages: OpenClawHistoryMsg[]): ToolActivityItem[] {
-  const items: ToolActivityItem[] = [];
-  rawMessages.forEach((msg, idx) => {
-    if (!Array.isArray(msg.content)) return;
-    msg.content.forEach((block, bIdx) => {
-      if (block.type === 'toolCall' || block.type === 'tool_use') {
-        const toolName = String(block.name || 'Tool');
-        const ts = msg.timestamp || Date.now();
-        items.push({
-          id: `tool-${idx}-${bIdx}`,
-          toolName,
-          title: toolName.charAt(0).toUpperCase() + toolName.slice(1),
-          subtitle: 'Dieksekusi oleh agen di sesi aktif',
-          time: formatShortTime(ts),
-          rawDate: new Date(ts),
-          detail: block.arguments ? JSON.stringify(block.arguments, null, 2) : 'Pemanggilan tool OpenClaw.',
-          stepDesc: `Executed ${toolName}`,
-          statusLabel: 'Selesai',
-        });
-      }
-    });
-  });
-  return items.reverse();
+function resolveDefaultAiName(state: AppStore, agentId: string): string {
+  return state.agents.list.find((a) => a.id === agentId)?.name || 'OpenClaw';
 }
 
 function makeUuid(): string {
@@ -233,38 +171,81 @@ export const createChatSlice: StateCreator<AppStore, [], [], ChatSlice> = (set, 
       }
     };
 
-    const syncDirectHistory = async (agentId: string, sessionKey: string): Promise<boolean> => {
-    try {
-      const historyRes = await openclawWs.call<{
-        messages?: OpenClawHistoryMsg[];
-        sessionInfo?: { hasActiveRun?: boolean };
-      }>('chat.history', { sessionKey, limit: 100 });
+  const applySessionsSnapshot = (rawRows: OpenClawSessionRow[]) => {
+    const allParsed = rawRows
+      .map(parseSessionRow)
+      .filter((item) => Boolean(item.summary.key));
 
-      const cur = get().chat;
+    const activeKey = get().chat.activeSessionKey;
+    const activeMeta = allParsed.find((item) => item.summary.key === activeKey)?.summary;
+    const sessions = allParsed
+      .filter((item) => !item.isOpenClawSystem)
+      .map((item) => item.summary);
+
+    set((state) => {
+      const resolvedModel = activeMeta?.model
+        ? activeMeta.modelProvider
+          ? `${activeMeta.modelProvider}/${activeMeta.model}`
+          : activeMeta.model
+        : state.chat.activeSessionModel;
+      const overridden = activeMeta
+        ? activeMeta.modelOverrideSource === 'user'
+        : state.chat.activeSessionModelOverridden;
+      return {
+        chat: {
+          ...state.chat,
+          sessions,
+          activeSessionModel: resolvedModel,
+          activeSessionModelOverridden: overridden,
+        },
+      };
+    });
+  };
+
+  const syncDirectHistory = async (agentId: string, sessionKey: string): Promise<boolean> => {
+    try {
+      const historyRes = await openclawWs.call<OpenClawHistoryResponse>('chat.history', {
+        sessionKey,
+        limit: 100,
+      });
+
+      const curState = get();
+      const cur = curState.chat;
       if (cur.mode !== 'direct' || cur.activeSessionKey !== sessionKey) return false;
 
       const raw = Array.isArray(historyRes?.messages) ? historyRes.messages : [];
-      const serverMessages: ChatMessage[] = raw
-        .filter((m) => m.role === 'user' || m.role === 'assistant')
-        .map((m, i) => ({
-          id: m.id || `${sessionKey}-${i}`,
-          role: (m.role === 'assistant' ? 'ai' : 'user') as 'user' | 'ai',
-          text: extractTextContent(m.content),
-          createdAt: m.timestamp,
-        }))
-        .filter((m) => m.text.length > 0);
+      const defaultAiName = resolveDefaultAiName(curState, agentId);
+      const serverMessages = projectHistoryMessages(
+        sessionKey,
+        raw,
+        historyRes?.inFlightRun,
+        defaultAiName,
+      );
 
-      const hasActiveRun = Boolean(historyRes?.sessionInfo?.hasActiveRun);
-      const localCommittedCount = cur.messages.filter((m) => !m.streaming).length;
-      const shouldReplace = !hasActiveRun || serverMessages.length >= localCommittedCount;
+      const hasInFlight = Boolean(
+        historyRes?.inFlightRun &&
+          (historyRes.inFlightRun.runId || historyRes.inFlightRun.text !== undefined),
+      );
+      const activeRunIds = Array.isArray(historyRes?.sessionInfo?.activeRunIds)
+        ? historyRes.sessionInfo.activeRunIds
+        : null;
+      const hasActiveRun =
+        hasInFlight ||
+        Boolean(historyRes?.sessionInfo?.hasActiveRun) ||
+        Boolean(activeRunIds && activeRunIds.length > 0);
+      const adoptedRunId = historyRes?.inFlightRun?.runId || activeRunIds?.[0] || null;
 
       set((s) => ({
         chat: {
           ...s.chat,
-          messages: shouldReplace ? serverMessages : s.chat.messages,
+          messages: serverMessages,
           toolActivities: extractToolActivities(raw),
           isStreaming: hasActiveRun,
-          activeRunId: hasActiveRun ? s.chat.activeRunId : null,
+          activeRunId: hasActiveRun ? adoptedRunId || s.chat.activeRunId : null,
+          activeRunIds,
+          hasMoreHistory: Boolean(historyRes?.hasMore),
+          historyNextOffset:
+            typeof historyRes?.nextOffset === 'number' ? historyRes.nextOffset : null,
           wsStatus: hasActiveRun ? 'streaming' : 'connected',
           loading: false,
         },
@@ -273,29 +254,6 @@ export const createChatSlice: StateCreator<AppStore, [], [], ChatSlice> = (set, 
     } catch {
       return get().chat.isStreaming;
     }
-  };
-
-  const scheduleDirectSync = (agentId: string, sessionKey: string, attemptsLeft = 60) => {
-    stopDirectSync();
-    if (attemptsLeft <= 0) return;
-
-    directSyncTimer = setTimeout(async () => {
-      directSyncTimer = null;
-      const cur = get().chat;
-      if (cur.mode !== 'direct' || cur.activeSessionKey !== sessionKey || !cur.isStreaming) {
-        return;
-      }
-
-      if (Date.now() - lastDirectEventAt < 3500) {
-        scheduleDirectSync(agentId, sessionKey, attemptsLeft - 1);
-        return;
-      }
-
-      const stillActive = await syncDirectHistory(agentId, sessionKey);
-      if (stillActive && get().chat.isStreaming) {
-        scheduleDirectSync(agentId, sessionKey, attemptsLeft - 1);
-      }
-    }, 4000);
   };
 
   return {
@@ -315,6 +273,10 @@ export const createChatSlice: StateCreator<AppStore, [], [], ChatSlice> = (set, 
     wsStatus: 'disconnected',
     isStreaming: false,
     activeRunId: null,
+    activeRunIds: null,
+    hasMoreHistory: false,
+    historyNextOffset: null,
+    loadingMoreHistory: false,
     loading: false,
     error: null,
 
@@ -334,20 +296,75 @@ export const createChatSlice: StateCreator<AppStore, [], [], ChatSlice> = (set, 
           }));
         },
         onConnected: (isReconnect) => {
-          if (!isReconnect) return;
+          runSeqTracker.reset();
           const s = get();
+          openclawWs
+            .call<{ list?: { sessions?: OpenClawSessionRow[] } }>('sessions.subscribe', { limit: 100 })
+            .then((res) => {
+              if (Array.isArray(res?.list?.sessions)) {
+                applySessionsSnapshot(res.list.sessions);
+              }
+            })
+            .catch(() => {});
+
           if (s.chat.mode === 'direct' && s.chat.activeSessionKey) {
             const agentId = s.agents.activeAgentId || 'main';
             const key = s.chat.activeSessionKey;
+            subscribedSessionKey = key;
             openclawWs
               .call('sessions.messages.subscribe', { key, agentId })
               .catch(() => {});
-            syncDirectHistory(agentId, key).then((stillActive) => {
-              if (stillActive) scheduleDirectSync(agentId, key);
-            });
+            if (isReconnect) {
+              syncDirectHistory(agentId, key).catch(() => {});
+            }
           } else if (s.chat.mode === 'group' && s.chat.activeGroupId) {
             get().chat.openGroupChat(s.chat.activeGroupId).catch(() => {});
           }
+        },
+        onSessionsChanged: (rawPayload: unknown) => {
+          const payload = (rawPayload || {}) as OpenClawSessionsChangedEvent;
+          if (payload.deleted && (payload.key || payload.sessionKey)) {
+            const delKey = payload.key || payload.sessionKey;
+            set((s) => ({
+              chat: {
+                ...s.chat,
+                sessions: s.chat.sessions.filter((item) => item.key !== delKey),
+              },
+            }));
+            return;
+          }
+          if (payload.session) {
+            const parsed = parseSessionRow(payload.session);
+            if (!parsed.summary.key) return;
+            set((s) => {
+              const idx = s.chat.sessions.findIndex((item) => item.key === parsed.summary.key);
+              let nextSessions = s.chat.sessions;
+              if (!parsed.isOpenClawSystem) {
+                nextSessions =
+                  idx >= 0
+                    ? s.chat.sessions.map((item, i) => (i === idx ? parsed.summary : item))
+                    : [parsed.summary, ...s.chat.sessions];
+              } else if (idx >= 0) {
+                nextSessions = s.chat.sessions.filter((item) => item.key !== parsed.summary.key);
+              }
+              const isActive = s.chat.activeSessionKey === parsed.summary.key;
+              const nextModel =
+                isActive && parsed.summary.model
+                  ? parsed.summary.modelProvider
+                    ? `${parsed.summary.modelProvider}/${parsed.summary.model}`
+                    : parsed.summary.model
+                  : s.chat.activeSessionModel;
+              return {
+                chat: {
+                  ...s.chat,
+                  sessions: nextSessions,
+                  activeSessionModel: nextModel,
+                },
+              };
+            });
+            return;
+          }
+          get().chat.loadSessions().catch(() => {});
         },
         onError: (msg) => {
           set((state) => ({
@@ -359,65 +376,102 @@ export const createChatSlice: StateCreator<AppStore, [], [], ChatSlice> = (set, 
           if (state.chat.mode !== 'direct') return;
           if (payload.sessionKey && payload.sessionKey !== state.chat.activeSessionKey) return;
 
+          const runId = typeof payload.runId === 'string' ? payload.runId : '';
+          if (runId && typeof payload.seq === 'number') {
+            const verdict = runSeqTracker.accept(runId, payload.seq);
+            if (verdict === 'stale') return;
+            if (verdict === 'gap') {
+              syncDirectHistory(
+                state.agents.activeAgentId || 'main',
+                state.chat.activeSessionKey,
+              ).catch(() => {});
+            }
+          }
+
           const text = extractTextContent(payload.message?.content);
+          const replyToId =
+            extractReplyToId((payload.message || {}) as OpenClawHistoryMsg) ||
+            (typeof payload.replyToId === 'string' ? payload.replyToId : undefined);
+          const defaultAiName = resolveDefaultAiName(
+            state,
+            state.agents.activeAgentId || 'main',
+          );
 
           if (payload.state === 'delta') {
-            lastDirectEventAt = Date.now();
+            if (isSilentReply(text)) return;
             set((s) => {
               const msgs = [...s.chat.messages];
               const lastIdx = msgs.length - 1;
               const last = lastIdx >= 0 ? msgs[lastIdx] : null;
               if (last && last.role === 'ai' && last.streaming) {
-                msgs[lastIdx] = { ...last, text: text || last.text };
+                msgs[lastIdx] = {
+                  ...last,
+                  text: text || last.text,
+                  ...(replyToId ? { replyToId } : {}),
+                };
               } else if (text) {
                 msgs.push({
-                  id: `ai-stream-${payload.runId || Date.now()}`,
+                  id: `ai-stream-${runId || Date.now()}`,
                   role: 'ai',
                   text,
                   streaming: true,
+                  ...(replyToId ? { replyToId } : {}),
                 });
               }
               return {
                 chat: {
                   ...s.chat,
-                  messages: msgs,
+                  messages: resolveReplyTargets(msgs, defaultAiName),
                   isStreaming: true,
                   wsStatus: 'streaming',
                 },
               };
             });
           } else if (payload.state === 'final') {
-            lastDirectEventAt = Date.now();
-            stopDirectSync();
+            if (runId) runSeqTracker.clear(runId);
+            const silent = isSilentReply(text);
             set((s) => {
-              const msgs = [...s.chat.messages];
+              let msgs = [...s.chat.messages];
               const lastIdx = msgs.length - 1;
               const last = lastIdx >= 0 ? msgs[lastIdx] : null;
-              if (last && last.role === 'ai' && last.streaming) {
-                msgs[lastIdx] = { ...last, text: text || last.text, streaming: false };
+              if (silent) {
+                if (last && last.role === 'ai' && last.streaming) {
+                  msgs = msgs.slice(0, -1);
+                }
+              } else if (last && last.role === 'ai' && last.streaming) {
+                msgs[lastIdx] = {
+                  ...last,
+                  text: text || last.text,
+                  streaming: false,
+                  ...(replyToId ? { replyToId } : {}),
+                };
               } else if (text) {
                 msgs.push({
-                  id: `ai-${payload.runId || Date.now()}`,
+                  id: `ai-${runId || Date.now()}`,
                   role: 'ai',
                   text,
                   streaming: false,
+                  ...(replyToId ? { replyToId } : {}),
                 });
               }
               return {
                 chat: {
                   ...s.chat,
-                  messages: msgs,
+                  messages: resolveReplyTargets(msgs, defaultAiName),
                   isStreaming: false,
                   activeRunId: null,
                   wsStatus: 'connected',
                 },
               };
             });
-            if (!text) {
-              syncDirectHistory(state.agents.activeAgentId || 'main', state.chat.activeSessionKey).catch(() => {});
+            if (!text && !silent) {
+              syncDirectHistory(
+                state.agents.activeAgentId || 'main',
+                state.chat.activeSessionKey,
+              ).catch(() => {});
             }
           } else if (payload.state === 'error' || payload.state === 'aborted') {
-            stopDirectSync();
+            if (runId) runSeqTracker.clear(runId);
             set((s) => ({
               chat: {
                 ...s.chat,
@@ -434,7 +488,7 @@ export const createChatSlice: StateCreator<AppStore, [], [], ChatSlice> = (set, 
 
     openDirectChat: async (targetAgentId, explicitSessionKey) => {
       stopGroupPoll();
-      stopDirectSync();
+      runSeqTracker.reset();
       get().chat.initWsBindings();
       const agentId = (targetAgentId || get().agents.activeAgentId || 'main').trim();
       const preState = get();
@@ -464,6 +518,9 @@ export const createChatSlice: StateCreator<AppStore, [], [], ChatSlice> = (set, 
           activeSessionKey: sessionKey,
           activeSessionModel: activeAgent?.modelPrimary || null,
           activeSessionModelOverridden: false,
+          hasMoreHistory: false,
+          historyNextOffset: null,
+          loadingMoreHistory: false,
           mainSessionKeys: rememberedKey
             ? { ...s.chat.mainSessionKeys, [agentId]: rememberedKey }
             : s.chat.mainSessionKeys,
@@ -474,16 +531,18 @@ export const createChatSlice: StateCreator<AppStore, [], [], ChatSlice> = (set, 
 
       try {
         await openclawWs.connect();
+        if (subscribedSessionKey && subscribedSessionKey !== sessionKey) {
+          await openclawWs
+            .call('sessions.messages.unsubscribe', { key: subscribedSessionKey })
+            .catch(() => {});
+        }
         if (isFreshFallbackSession) {
           await openclawWs.call('sessions.create', { key: sessionKey, agentId }).catch(() => {});
           await maybeInjectCharacterFirstMessage(agentId, sessionKey, get());
         }
+        subscribedSessionKey = sessionKey;
         await openclawWs.call('sessions.messages.subscribe', { key: sessionKey, agentId }).catch(() => {});
-        const stillActive = await syncDirectHistory(agentId, sessionKey);
-        if (stillActive) {
-          lastDirectEventAt = 0;
-          scheduleDirectSync(agentId, sessionKey);
-        }
+        await syncDirectHistory(agentId, sessionKey);
         get().chat.loadSessions().catch(() => {});
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Gagal memuat sesi OpenClaw';
@@ -562,76 +621,74 @@ export const createChatSlice: StateCreator<AppStore, [], [], ChatSlice> = (set, 
       try {
         get().chat.initWsBindings();
         await openclawWs.connect();
-        const res = await openclawWs.call<{
-          sessions?: Array<{
-            key?: string;
-            sessionKey?: string;
-            createdAt?: number;
-            updatedAt?: number;
-            label?: string;
-            model?: string;
-            modelProvider?: string;
-            modelOverrideSource?: string | null;
-            isMain?: boolean;
-            isBackground?: boolean;
-            classification?: string;
-            createdVia?: string;
-          }>;
-        }>('sessions.list', { limit: 100 });
+        const subRes = await openclawWs
+          .call<{ list?: { sessions?: OpenClawSessionRow[] } }>('sessions.subscribe', { limit: 100 })
+          .catch(() => null);
+        if (Array.isArray(subRes?.list?.sessions)) {
+          applySessionsSnapshot(subRes.list.sessions);
+          return;
+        }
+        const res = await openclawWs.call<{ sessions?: OpenClawSessionRow[] }>('sessions.list', {
+          limit: 100,
+        });
+        applySessionsSnapshot(Array.isArray(res?.sessions) ? res.sessions : []);
+      } catch {}
+    },
 
-        const raw = Array.isArray(res?.sessions) ? res.sessions : [];
-        const allParsed = raw
-          .map((s) => {
-            const key = s.key || s.sessionKey || '';
-            const parts = key.split(':');
-            const agentId = parts[1] || 'main';
-            const title = s.label || extractSessionIdSuffix(key) || key;
-            const isOpenClawSystem =
-              isHiddenSystemSessionKey(key) ||
-              Boolean(s.isMain) ||
-              Boolean(s.isBackground) ||
-              (typeof s.classification === 'string' && s.classification !== 'direct') ||
-              (typeof s.createdVia === 'string' && s.createdVia !== 'operator');
-            return {
-              summary: {
-                key,
-                agentId,
-                title,
-                label: s.label,
-                createdAt: s.createdAt,
-                updatedAt: s.updatedAt,
-                model: s.model,
-                modelProvider: s.modelProvider,
-                modelOverrideSource: s.modelOverrideSource,
-              } satisfies SessionSummary,
-              isOpenClawSystem,
-            };
-          })
-          .filter((item) => Boolean(item.summary.key));
-
-        const activeKey = get().chat.activeSessionKey;
-        const activeMeta = allParsed.find((item) => item.summary.key === activeKey)?.summary;
-        const sessions = allParsed
-          .filter((item) => !item.isOpenClawSystem)
-          .map((item) => item.summary);
-
-        set((state) => {
-          const resolvedModel = activeMeta?.model
-            ? activeMeta.modelProvider
-              ? `${activeMeta.modelProvider}/${activeMeta.model}`
-              : activeMeta.model
-            : state.chat.activeSessionModel;
-          const overridden = activeMeta ? activeMeta.modelOverrideSource === 'user' : state.chat.activeSessionModelOverridden;
+    loadOlderMessages: async () => {
+      const curState = get();
+      const { mode, activeSessionKey, hasMoreHistory, historyNextOffset, loadingMoreHistory } =
+        curState.chat;
+      if (
+        mode !== 'direct' ||
+        !activeSessionKey ||
+        !hasMoreHistory ||
+        historyNextOffset === null ||
+        loadingMoreHistory
+      ) {
+        return;
+      }
+      set((s) => ({ chat: { ...s.chat, loadingMoreHistory: true } }));
+      try {
+        const res = await openclawWs.call<OpenClawHistoryResponse>('chat.history', {
+          sessionKey: activeSessionKey,
+          limit: 100,
+          offset: historyNextOffset,
+        });
+        const latestState = get();
+        if (
+          latestState.chat.mode !== 'direct' ||
+          latestState.chat.activeSessionKey !== activeSessionKey
+        ) {
+          return;
+        }
+        const agentId = latestState.agents.activeAgentId || 'main';
+        const raw = Array.isArray(res?.messages) ? res.messages : [];
+        const older = projectHistoryMessages(
+          activeSessionKey,
+          raw,
+          undefined,
+          resolveDefaultAiName(latestState, agentId),
+        );
+        set((s) => {
+          const existingIds = new Set(s.chat.messages.map((m) => m.openclawId || m.id));
+          const dedupedOlder = older.filter((m) => !existingIds.has(m.openclawId || m.id));
           return {
             chat: {
-              ...state.chat,
-              sessions,
-              activeSessionModel: resolvedModel,
-              activeSessionModelOverridden: overridden,
+              ...s.chat,
+              messages: resolveReplyTargets(
+                [...dedupedOlder, ...s.chat.messages],
+                resolveDefaultAiName(s, agentId),
+              ),
+              hasMoreHistory: Boolean(res?.hasMore),
+              historyNextOffset: typeof res?.nextOffset === 'number' ? res.nextOffset : null,
+              loadingMoreHistory: false,
             },
           };
         });
-      } catch {}
+      } catch {
+        set((s) => ({ chat: { ...s.chat, loadingMoreHistory: false } }));
+      }
     },
 
     newDirectSession: async () => {
@@ -752,10 +809,9 @@ export const createChatSlice: StateCreator<AppStore, [], [], ChatSlice> = (set, 
         role: 'user',
         text: trimmed,
         createdAt: Date.now(),
+        ...(replyTo?.id ? { replyToId: replyTo.id } : {}),
         ...(replyTo ? { replyTo } : {}),
       };
-
-      const outboundText = replyTo ? `[Membalas ${replyTo.author}: "${replyTo.text}"]\n${trimmed}` : trimmed;
 
       set((s) => ({
         chat: {
@@ -771,9 +827,10 @@ export const createChatSlice: StateCreator<AppStore, [], [], ChatSlice> = (set, 
         const groupId = state.chat.activeGroupId;
         const group = state.groups.list.find((g) => g.id === groupId);
         const speaker = groupSpeaker || state.chat.activeGroupSpeaker || group?.members?.[0] || 'main';
+        const groupOutbound = replyTo ? `[Membalas ${replyTo.author}: "${replyTo.text}"]\n${trimmed}` : trimmed;
         await executeGroupTurn(
           groupId,
-          () => postGroupMessage(groupId, outboundText, speaker),
+          () => postGroupMessage(groupId, groupOutbound, speaker),
           'Gagal mengirim pesan grup',
         );
         return;
@@ -783,15 +840,17 @@ export const createChatSlice: StateCreator<AppStore, [], [], ChatSlice> = (set, 
       const sessionKey = state.chat.activeSessionKey || resolveDefaultSessionKey(agentId, state);
       try {
         await openclawWs.connect();
-        await openclawWs.call('sessions.messages.subscribe', { key: sessionKey, agentId }).catch(() => {});
+        if (subscribedSessionKey !== sessionKey) {
+          subscribedSessionKey = sessionKey;
+          await openclawWs.call('sessions.messages.subscribe', { key: sessionKey, agentId }).catch(() => {});
+        }
         const sendRes = await openclawWs.call<{ runId?: string }>('chat.send', {
           sessionKey,
           agentId,
-          message: outboundText,
+          message: trimmed,
           idempotencyKey: makeUuid(),
+          ...(replyTo?.id ? { replyToId: replyTo.id } : {}),
         });
-        lastDirectEventAt = Date.now();
-        scheduleDirectSync(agentId, sessionKey);
         set((s) => ({
           chat: {
             ...s.chat,
@@ -800,7 +859,6 @@ export const createChatSlice: StateCreator<AppStore, [], [], ChatSlice> = (set, 
         }));
         get().chat.loadSessions().catch(() => {});
       } catch (err: unknown) {
-        stopDirectSync();
         const msg = err instanceof Error ? err.message : 'Gagal mengirim pesan ke OpenClaw';
         set((s) => ({
           chat: { ...s.chat, isStreaming: false, error: msg },
@@ -818,7 +876,6 @@ export const createChatSlice: StateCreator<AppStore, [], [], ChatSlice> = (set, 
         }));
         return;
       }
-      stopDirectSync();
       try {
         await openclawWs.call('chat.abort', {
           sessionKey: activeSessionKey,

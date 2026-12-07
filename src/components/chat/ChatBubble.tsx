@@ -6,6 +6,7 @@ import Icon from '../ui/Icon';
 import ChatMarkdown from './ChatMarkdown';
 
 interface ChatBubbleProps {
+  messageId?: string;
   role: 'user' | 'ai';
   author?: string;
   text: string;
@@ -16,6 +17,7 @@ interface ChatBubbleProps {
 }
 
 export default function ChatBubble({
+  messageId,
   role,
   author,
   text,
@@ -38,6 +40,7 @@ export default function ChatBubble({
         Animated.spring(translateX, { toValue: 0, useNativeDriver: true }).start();
         if (passed && onReply) {
           onReply({
+            ...(messageId ? { id: messageId } : {}),
             author: role === 'ai' ? author || defaultAiName : 'Anda',
             text,
           });

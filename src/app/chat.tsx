@@ -9,6 +9,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   TouchableWithoutFeedback,
   View,
 } from 'react-native';
@@ -31,7 +32,7 @@ import ScreenShell from '../components/ui/ScreenShell';
 import { BottomFade } from '../components/ui/TopFade';
 import { useStore } from '../store';
 import type { ChatMessage } from '../store/types';
-import { COLORS, FONTS, LAYOUT, SPACING } from '../theme';
+import { COLORS, FONTS, LAYOUT, RADII, SPACING } from '../theme';
 
 export default function ChatScreen() {
   const router = useRouter();
@@ -52,6 +53,9 @@ export default function ChatScreen() {
   const isStreaming = useStore((s) => s.chat.isStreaming);
   const wsStatus = useStore((s) => s.chat.wsStatus);
   const chatError = useStore((s) => s.chat.error);
+  const hasMoreHistory = useStore((s) => s.chat.hasMoreHistory);
+  const loadingMoreHistory = useStore((s) => s.chat.loadingMoreHistory);
+  const loadOlderMessages = useStore((s) => s.chat.loadOlderMessages);
   const activeAgentId = useStore((s) => s.agents.activeAgentId);
   const agentsList = useStore((s) => s.agents.list);
   const loadAgents = useStore((s) => s.agents.loadAgents);
@@ -187,6 +191,17 @@ export default function ChatScreen() {
                 scrollEventThrottle={16}
                 keyboardShouldPersistTaps="always"
                 keyboardDismissMode="on-drag">
+                {mode === 'direct' && hasMoreHistory && (
+                  <TouchableOpacity
+                    style={styles.loadMoreBtn}
+                    onPress={() => loadOlderMessages()}
+                    disabled={loadingMoreHistory}
+                    activeOpacity={0.7}>
+                    <Text style={styles.loadMoreText}>
+                      {loadingMoreHistory ? 'Memuat...' : 'Muat pesan sebelumnya'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
                 {messages.length === 0 && (
                   <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
                     <View style={styles.emptyContainer}>
@@ -280,6 +295,21 @@ const styles = StyleSheet.create({
   messagesWrap: { flex: 1 },
   messages: { flex: 1 },
   messagesContent: { padding: SPACING.lg, paddingBottom: SPACING.sm },
+  loadMoreBtn: {
+    alignSelf: 'center',
+    backgroundColor: COLORS.surfaceCard,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADII.pill,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.xs,
+    marginBottom: SPACING.md,
+  },
+  loadMoreText: {
+    color: COLORS.textSoft,
+    fontSize: 13,
+    fontFamily: FONTS.medium,
+  },
   emptyContainer: {
     paddingTop: 80,
     alignItems: 'center',

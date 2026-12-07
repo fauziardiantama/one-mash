@@ -4,10 +4,13 @@ export type WsConnectionStatus = 'disconnected' | 'connecting' | 'connected' | '
 
 export interface OpenClawChatEvent {
   runId?: string;
+  seq?: number;
   sessionKey?: string;
   state?: 'delta' | 'final' | 'error' | 'aborted';
+  replyToId?: string;
   message?: {
     role?: string;
+    replyToId?: string;
     content?: Array<{ type?: string; text?: string; name?: string; [key: string]: unknown }>;
     [key: string]: unknown;
   };
@@ -19,6 +22,7 @@ export interface OpenClawWsListeners {
   onStatusChange?: (status: WsConnectionStatus) => void;
   onConnected?: (isReconnect: boolean) => void;
   onChatEvent?: (payload: OpenClawChatEvent) => void;
+  onSessionsChanged?: (payload: unknown) => void;
   onRawEvent?: (event: string, payload: unknown) => void;
   onError?: (message: string) => void;
 }
@@ -182,6 +186,8 @@ class OpenClawWsClient {
       if (frame.type === 'event' && typeof frame.event === 'string') {
         if (frame.event === 'chat') {
           this.listeners.onChatEvent?.((frame.payload ?? {}) as OpenClawChatEvent);
+        } else if (frame.event === 'sessions.changed') {
+          this.listeners.onSessionsChanged?.(frame.payload);
         } else {
           this.listeners.onRawEvent?.(frame.event, frame.payload);
         }

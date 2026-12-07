@@ -19,9 +19,12 @@ export default function ReplyMessage({
   isLast,
   defaultAiName,
 }: ReplyMessageProps) {
+  const targetId = message.openclawId || message.id;
+
   if (!message.replyTo) {
     return (
       <ChatBubble
+        messageId={targetId}
         role={message.role}
         author={message.author}
         text={message.text}
@@ -33,18 +36,23 @@ export default function ReplyMessage({
     );
   }
 
+  const isUser = message.role === 'user';
+
   return (
     <View style={{ marginBottom: isLast ? SPACING.md : SPACING.xs }}>
-      <View style={styles.labelRow}>
+      <View style={[styles.labelRow, isUser ? styles.labelRowRight : styles.labelRowLeft]}>
         <Icon name="corner-up-left" size={14} color={COLORS.textMuted} />
-        <Text style={styles.label}>Anda membalas {message.replyTo.author}</Text>
+        <Text style={styles.label}>
+          {isUser ? `Anda membalas ${message.replyTo.author}` : `Membalas ${message.replyTo.author}`}
+        </Text>
       </View>
-      <View style={styles.quotedBubble}>
+      <View style={[styles.quotedBubble, isUser ? styles.quotedRight : styles.quotedLeft]}>
         <Text style={styles.quotedText} numberOfLines={2}>
           {message.replyTo.text}
         </Text>
       </View>
       <ChatBubble
+        messageId={targetId}
         role={message.role}
         author={message.author}
         text={message.text}
@@ -60,9 +68,15 @@ export default function ReplyMessage({
 const styles = StyleSheet.create({
   labelRow: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
     alignItems: 'center',
     marginBottom: 6,
+  },
+  labelRowRight: {
+    justifyContent: 'flex-end',
+  },
+  labelRowLeft: {
+    justifyContent: 'flex-start',
+    marginLeft: 6,
   },
   label: {
     color: COLORS.textMuted,
@@ -71,13 +85,18 @@ const styles = StyleSheet.create({
     marginLeft: 6,
   },
   quotedBubble: {
-    alignSelf: 'flex-end',
     backgroundColor: COLORS.surfaceElevated,
     borderRadius: RADII.lg,
     paddingHorizontal: SPACING.md,
     paddingVertical: 10,
     maxWidth: '85%',
     marginBottom: -SPACING.xs,
+  },
+  quotedRight: {
+    alignSelf: 'flex-end',
+  },
+  quotedLeft: {
+    alignSelf: 'flex-start',
   },
   quotedText: {
     color: COLORS.textMuted,

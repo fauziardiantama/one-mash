@@ -83,8 +83,53 @@ function parseMathBlock(
   return true;
 }
 
+type StateInline = {
+  pos: number;
+  posMax: number;
+  src: string;
+  push: (type: string, tag: string, nesting: number) => {
+    content: string;
+    markup: string;
+  };
+};
+
+function parseMathInline(state: StateInline, silent: boolean): boolean {
+  const start = state.pos;
+  if (state.src[start] !== '$') return false;
+  if (state.src[start + 1] === '$') return false;
+
+  const afterOpen = state.src[start + 1];
+  if (!afterOpen || /\s/.test(afterOpen)) return false;
+
+  let end = start + 1;
+  while (end < state.posMax) {
+    if (state.src[end] === '\\') {
+      end += 2;
+      continue;
+    }
+    if (state.src[end] === '$') {
+      const beforeClose = state.src[end - 1];
+      const afterClose = state.src[end + 1];
+      if (beforeClose && !/\s/.test(beforeClose) && (!afterClose || !/\d/.test(afterClose))) {
+        const content = state.src.slice(start + 1, end).trim();
+        if (!content) return false;
+        if (!silent) {
+          const token = state.push('math_inline', 'math', 0);
+          token.content = content;
+          token.markup = '$';
+        }
+        state.pos = end + 1;
+        return true;
+      }
+      return false;
+    }
+    end += 1;
+  }
+  return false;
+}
+
 export function markdownMathPlugin(md: MarkdownIt): void {
-  const ruler = (md.block as unknown as {
+  const blockRuler = (md.block as unknown as {
     ruler: {
       before: (
         beforeName: string,
@@ -95,7 +140,19 @@ export function markdownMathPlugin(md: MarkdownIt): void {
     };
   }).ruler;
 
-  ruler.before('fence', 'math_block', parseMathBlock, {
+  blockRuler.before('fence', 'math_block', parseMathBlock, {
     alt: ['paragraph', 'reference', 'blockquote', 'list'],
   });
+
+  const inlineRuler = (md.inline as unknown as {
+    ruler: {
+      after: (
+        afterName: string,
+        ruleName: string,
+        fn: typeof parseMathInline,
+      ) => void;
+    };
+  }).ruler;
+
+  inlineRuler.after('escape', 'math_inline', parseMathInline);
 }

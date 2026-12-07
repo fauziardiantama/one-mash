@@ -18,16 +18,20 @@ import type {
 } from '../api';
 
 export interface ReplyTarget {
+  id?: string;
   author: string;
   text: string;
 }
 
 export interface ChatMessage {
   id: string;
+  openclawId?: string;
+  seq?: number;
   role: 'user' | 'ai';
   author?: string;
   text: string;
   createdAt?: string | number;
+  replyToId?: string;
   replyTo?: ReplyTarget;
   streaming?: boolean;
 }
@@ -279,6 +283,10 @@ export interface ChatSlice {
     wsStatus: WsConnectionStatus;
     isStreaming: boolean;
     activeRunId: string | null;
+    activeRunIds: string[] | null;
+    hasMoreHistory: boolean;
+    historyNextOffset: number | null;
+    loadingMoreHistory: boolean;
     loading: boolean;
     error: string | null;
     initWsBindings: () => void;
@@ -287,6 +295,7 @@ export interface ChatSlice {
     setGroupSpeaker: (agentId: string) => void;
     triggerGroupTurn: (speaker?: string) => Promise<void>;
     loadSessions: () => Promise<void>;
+    loadOlderMessages: () => Promise<void>;
     newDirectSession: () => Promise<void>;
     renameSession: (sessionKey: string, label: string) => Promise<void>;
     deleteSession: (sessionKey: string) => Promise<void>;
