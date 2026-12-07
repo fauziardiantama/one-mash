@@ -16,6 +16,7 @@ export interface OpenClawHistoryMsg {
   id?: string;
   replyToId?: string;
   __openclaw?: OpenClawEnvelopeMeta;
+  openclawDelivery?: { replyToId?: string };
 }
 
 export interface OpenClawInFlightRun {
@@ -102,6 +103,8 @@ export function extractReplyToId(msg: OpenClawHistoryMsg): string | undefined {
   if (typeof msg.replyToId === 'string' && msg.replyToId.trim()) return msg.replyToId.trim();
   const nested = msg.__openclaw?.replyToId;
   if (typeof nested === 'string' && nested.trim()) return nested.trim();
+  const delivery = msg.openclawDelivery?.replyToId;
+  if (typeof delivery === 'string' && delivery.trim()) return delivery.trim();
   return undefined;
 }
 

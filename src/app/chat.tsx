@@ -190,7 +190,7 @@ export default function ChatScreen() {
                 }}
                 scrollEventThrottle={16}
                 keyboardShouldPersistTaps="always"
-                keyboardDismissMode="on-drag">
+                keyboardDismissMode="none">
                 {mode === 'direct' && hasMoreHistory && (
                   <TouchableOpacity
                     style={styles.loadMoreBtn}
