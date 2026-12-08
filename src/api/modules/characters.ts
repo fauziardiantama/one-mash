@@ -17,6 +17,7 @@ export interface ImportedCharacterRecord {
   creator?: string | null;
   characterVersion?: string | null;
   hasProfilePic?: boolean;
+  postHistoryInstructions?: string;
   profilePicUrl?: string | null;
   firstMessages?: CharacterFirstMessageRecord[];
   createdAt?: number;
@@ -64,8 +65,24 @@ export function listCharacters(): Promise<{ characters: ImportedCharacterRecord[
   return apiRequest<{ characters: ImportedCharacterRecord[] }>('/characters');
 }
 
+export interface CharacterCardSettingsPatch {
+  firstMessage?: string;
+  alternateGreetings?: string[];
+  postHistoryInstructions?: string;
+}
+
 export function getCharacter(agentId: string): Promise<ImportedCharacterRecord> {
   return apiRequest<ImportedCharacterRecord>(`/characters/${encodeURIComponent(agentId)}`);
+}
+
+export function updateCharacterCardSettings(
+  agentId: string,
+  patch: CharacterCardSettingsPatch,
+): Promise<ImportedCharacterRecord> {
+  return apiRequest<ImportedCharacterRecord>(`/characters/${encodeURIComponent(agentId)}`, {
+    method: 'PATCH',
+    body: patch,
+  });
 }
 
 export function injectCharacterFirstMessage(

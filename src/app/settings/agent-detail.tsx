@@ -2,6 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import AgentCharacterCard from '../../components/settings/AgentCharacterCard';
 import AgentConfigEditCard from '../../components/settings/AgentConfigEditCard';
 import AgentMetaSessionsCard from '../../components/settings/AgentMetaSessionsCard';
 import AgentSkillsCard from '../../components/settings/AgentSkillsCard';
@@ -16,9 +17,9 @@ import ScreenShell from '../../components/ui/ScreenShell';
 import { useStore } from '../../store';
 import { COLORS, FONTS, LAYOUT, RADII, SPACING } from '../../theme';
 
-type DetailTab = 'config' | 'tools' | 'skills' | 'docs' | 'meta';
+type DetailTab = 'config' | 'character' | 'tools' | 'skills' | 'docs' | 'meta';
 
-const TABS: Array<{ id: DetailTab; label: string }> = [
+const BASE_TABS: Array<{ id: DetailTab; label: string }> = [
   { id: 'config', label: 'Config' },
   { id: 'tools', label: 'Tools' },
   { id: 'skills', label: 'Skills' },
@@ -50,6 +51,7 @@ export default function AgentDetailScreen() {
   const loadAgentFile = useStore((s) => s.agents.loadAgentFile);
   const saveAgentFile = useStore((s) => s.agents.saveAgentFile);
   const updateAgentConfig = useStore((s) => s.agents.updateAgentConfig);
+  const updateCharacterCardSettings = useStore((s) => s.agents.updateCharacterCardSettings);
   const updateAgentToolsPolicy = useStore((s) => s.agents.updateAgentToolsPolicy);
   const updateAgentSkillsFilter = useStore((s) => s.agents.updateAgentSkillsFilter);
   const deleteAgent = useStore((s) => s.agents.deleteAgent);
@@ -72,6 +74,9 @@ export default function AgentDetailScreen() {
   const summary = detail?.summary ?? summaryFromList;
   const displayName = summary?.name || agentId;
   const isCharacter = Boolean(summary?.isCharacter || detail?.characterMeta);
+  const visibleTabs = isCharacter
+    ? [BASE_TABS[0], { id: 'character' as DetailTab, label: 'Character' }, ...BASE_TABS.slice(1)]
+    : BASE_TABS;
 
   const handleSelectFile = (name: string) => {
     setSelectedFile(name);
@@ -169,7 +174,7 @@ export default function AgentDetailScreen() {
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsRow}>
-          {TABS.map((tab) => {
+          {visibleTabs.map((tab) => {
             const active = selectedTab === tab.id;
             return (
               <TouchableOpacity
@@ -200,6 +205,21 @@ export default function AgentDetailScreen() {
                 notifySaved('Konfigurasi Disimpan');
               } catch (e) {
                 Alert.alert('Gagal Menyimpan', e instanceof Error ? e.message : String(e));
+              }
+            }}
+          />
+        ) : null}
+
+        {selectedTab === 'character' && isCharacter ? (
+          <AgentCharacterCard
+            characterMeta={detail?.characterMeta ?? null}
+            saving={savingConfig}
+            onSave={async (patch) => {
+              try {
+                await updateCharacterCardSettings(agentId, patch);
+                notifySaved('Character Disimpan');
+              } catch (e) {
+                Alert.alert('Gagal Menyimpan Character', e instanceof Error ? e.message : String(e));
               }
             }}
           />

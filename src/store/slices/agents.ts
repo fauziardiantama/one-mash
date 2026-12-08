@@ -12,6 +12,7 @@ import {
   normalizeCatalogModels,
   openclawWs,
   parseCharacterCard,
+  updateCharacterCardSettings as patchCharacterCardSettingsApi,
   uploadProfilePic,
 } from '../../api';
 import type {
@@ -865,6 +866,44 @@ export const createAgentsSlice: StateCreator<AppStore, [], [], AgentsSlice> = (s
         const msg = err instanceof Error ? err.message : 'Gagal mengimpor JSON Character Card';
         set((state) => ({
           agents: { ...state.agents, uploading: false, error: msg },
+        }));
+        throw err;
+      }
+    },
+
+    updateCharacterCardSettings: async (agentId, patch) => {
+      set((state) => ({
+        agents: { ...state.agents, savingConfig: true, error: null },
+      }));
+      try {
+        const updated = await patchCharacterCardSettingsApi(agentId, patch);
+        set((state) => {
+          const existingDetail = state.agents.details[agentId];
+          const nextCharacters = state.agents.characters.some((c) => c.agentId === agentId)
+            ? state.agents.characters.map((c) => (c.agentId === agentId ? updated : c))
+            : [...state.agents.characters, updated];
+          return {
+            agents: {
+              ...state.agents,
+              savingConfig: false,
+              characters: nextCharacters,
+              details: existingDetail
+                ? {
+                    ...state.agents.details,
+                    [agentId]: {
+                      ...existingDetail,
+                      characterMeta: updated,
+                    },
+                  }
+                : state.agents.details,
+            },
+          };
+        });
+        return updated;
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Gagal menyimpan pengaturan karakter';
+        set((state) => ({
+          agents: { ...state.agents, savingConfig: false, error: msg },
         }));
         throw err;
       }

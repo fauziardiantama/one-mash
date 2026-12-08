@@ -1,6 +1,7 @@
 import type {
   AkashApiKeyRecord,
   AkashStatus,
+  CharacterCardSettingsPatch,
   GroupRecord,
   ImportedCharacterRecord,
   ModalStatus,
@@ -262,6 +263,10 @@ export interface AgentsSlice {
     parseCard: (file: { uri: string; name?: string; mimeType?: string }) => Promise<ParsedCardPreview>;
     importCard: (file: { uri: string; name?: string; mimeType?: string }) => Promise<string>;
     importCardJson: (json: Record<string, unknown>) => Promise<string>;
+    updateCharacterCardSettings: (
+      agentId: string,
+      patch: CharacterCardSettingsPatch,
+    ) => Promise<ImportedCharacterRecord>;
     removeCharacter: (agentId: string) => Promise<void>;
   };
 }
