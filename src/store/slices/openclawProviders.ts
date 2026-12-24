@@ -138,6 +138,10 @@ export const createOpenClawProvidersSlice: StateCreator<
       defaultFallbacks: [],
       dreamingEnabled: true,
       dreamingModel: '',
+      heartbeatAgentId: 'main',
+      heartbeatModel: '',
+      heartbeatEvery: '',
+      systemAgentId: 'main',
       catalogModels: [],
       providerCapabilities: [],
       loading: false,
@@ -174,6 +178,14 @@ export const createOpenClawProvidersSlice: StateCreator<
           const dreamingCfg = cfg.plugins?.entries?.['memory-core']?.config?.dreaming;
           const dreamingEnabled = dreamingCfg?.enabled !== false;
           const dreamingModel = typeof dreamingCfg?.model === 'string' ? dreamingCfg.model.trim() : '';
+          const heartbeatCfg = cfg.agents?.defaults?.heartbeat;
+          const heartbeatAgentId = typeof heartbeatCfg?.agentId === 'string' ? heartbeatCfg.agentId : 'main';
+          const heartbeatModel = typeof heartbeatCfg?.model === 'string' ? heartbeatCfg.model.trim() : '';
+          const heartbeatEvery = typeof heartbeatCfg?.every === 'string' ? heartbeatCfg.every.trim() : '';
+          const systemAgentId =
+            typeof cfg.agents?.defaults?.systemAgent?.agentId === 'string'
+              ? cfg.agents.defaults.systemAgent.agentId
+              : 'main';
           const catalogModels = Array.isArray(modelsRes?.models) ? modelsRes.models : [];
           const authProviders = Array.isArray(authRes?.providers) ? authRes.providers : [];
           const providerCapabilities = Array.isArray(authRes?.providerCapabilities)
@@ -197,6 +209,10 @@ export const createOpenClawProvidersSlice: StateCreator<
               defaultFallbacks,
               dreamingEnabled,
               dreamingModel,
+              heartbeatAgentId,
+              heartbeatModel,
+              heartbeatEvery,
+              systemAgentId,
               catalogModels,
               providerCapabilities,
               loading: false,
@@ -299,6 +315,49 @@ export const createOpenClawProvidersSlice: StateCreator<
             },
             cfgRes?.hash,
             ['plugins.entries.memory-core.config.dreaming'],
+          );
+          await get().openclawProviders.loadAll(true);
+        } finally {
+          set((s) => ({ openclawProviders: { ...s.openclawProviders, saving: false } }));
+        }
+      },
+
+      setHeartbeatConfig: async (patch: { agentId?: string; model?: string; every?: string }) => {
+        set((s) => ({ openclawProviders: { ...s.openclawProviders, saving: true, error: null } }));
+        try {
+          const cfgRes = await getOpenClawConfig();
+          const prevHb = cfgRes?.config?.agents?.defaults?.heartbeat ?? {};
+          const nextHb: Record<string, unknown> = { ...prevHb };
+          if (patch.agentId !== undefined) nextHb.agentId = patch.agentId.trim() || 'main';
+          if (patch.model !== undefined) {
+            const m = patch.model.trim();
+            if (m) nextHb.model = m;
+            else delete nextHb.model;
+          }
+          if (patch.every !== undefined) {
+            const ev = patch.every.trim();
+            if (ev) nextHb.every = ev;
+            else delete nextHb.every;
+          }
+          await patchOpenClawConfig(
+            { agents: { defaults: { heartbeat: nextHb } } },
+            cfgRes?.hash,
+            ['agents.defaults.heartbeat'],
+          );
+          await get().openclawProviders.loadAll(true);
+        } finally {
+          set((s) => ({ openclawProviders: { ...s.openclawProviders, saving: false } }));
+        }
+      },
+
+      setSystemAgentId: async (agentId: string) => {
+        set((s) => ({ openclawProviders: { ...s.openclawProviders, saving: true, error: null } }));
+        try {
+          const cfgRes = await getOpenClawConfig();
+          await patchOpenClawConfig(
+            { agents: { defaults: { systemAgent: { agentId: agentId.trim() || 'main' } } } },
+            cfgRes?.hash,
+            ['agents.defaults.systemAgent'],
           );
           await get().openclawProviders.loadAll(true);
         } finally {

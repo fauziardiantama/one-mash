@@ -31,6 +31,15 @@ export interface OpenClawConfigSnapshot {
           primary?: string;
           fallbacks?: string[];
         };
+        heartbeat?: {
+          agentId?: string;
+          model?: string;
+          every?: string;
+          [key: string]: unknown;
+        };
+        systemAgent?: {
+          agentId?: string;
+        };
       };
     };
     plugins?: {

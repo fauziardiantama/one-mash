@@ -6,9 +6,8 @@ import AddOpenClawProviderSheet, {
   ENDPOINT_CAPABLE_PROVIDERS,
 } from '../../components/settings/AddOpenClawProviderSheet';
 import DefaultModelSheet from '../../components/settings/DefaultModelSheet';
-import DreamingSettingsSheet, {
-  DreamingSettingsCard,
-} from '../../components/settings/DreamingSettingsSheet';
+import DreamingSettingsSheet, { DreamingSettingsCard } from '../../components/settings/DreamingSettingsSheet';
+import SystemRuntimeSettingsSheet, { SystemRuntimeSettingsCard } from '../../components/settings/SystemRuntimeSettingsSheet';
 import EndpointProviderSheet from '../../components/settings/EndpointProviderSheet';
 import OpenClawLoginWizardSheet from '../../components/settings/OpenClawLoginWizardSheet';
 import AppButton from '../../components/ui/AppButton';
@@ -51,6 +50,7 @@ export default function OpenClawProvidersScreen() {
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [defaultSheetOpen, setDefaultSheetOpen] = useState(false);
   const [dreamingSheetOpen, setDreamingSheetOpen] = useState(false);
+  const [runtimeSheetOpen, setRuntimeSheetOpen] = useState(false);
 
   const configuredProviders = useStore((s) => s.openclawProviders.configuredProviders);
   const endpointProviders = useStore((s) => s.openclawProviders.endpointProviders);
@@ -164,6 +164,8 @@ export default function OpenClawProvidersScreen() {
         </TouchableOpacity>
 
         <DreamingSettingsCard onPress={() => setDreamingSheetOpen(true)} />
+
+        <SystemRuntimeSettingsCard onPress={() => setRuntimeSheetOpen(true)} />
 
         <AppButton
           label="+ Tambah Provider"
@@ -296,15 +298,9 @@ export default function OpenClawProvidersScreen() {
 
       <OpenClawLoginWizardSheet />
 
-      <DefaultModelSheet
-        visible={defaultSheetOpen}
-        onClose={() => setDefaultSheetOpen(false)}
-      />
-
-      <DreamingSettingsSheet
-        visible={dreamingSheetOpen}
-        onClose={() => setDreamingSheetOpen(false)}
-      />
+      <DefaultModelSheet visible={defaultSheetOpen} onClose={() => setDefaultSheetOpen(false)} />
+      <DreamingSettingsSheet visible={dreamingSheetOpen} onClose={() => setDreamingSheetOpen(false)} />
+      <SystemRuntimeSettingsSheet visible={runtimeSheetOpen} onClose={() => setRuntimeSheetOpen(false)} />
 
       <InTreeBottomSheet visible={apiKeyTarget !== null} onClose={() => setApiKeyTarget(null)}>
         <Text style={styles.sheetTitle}>Set API Key: {apiKeyTarget}</Text>

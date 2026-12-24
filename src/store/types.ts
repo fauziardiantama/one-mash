@@ -399,6 +399,10 @@ export interface OpenClawProvidersSlice {
     defaultFallbacks: string[];
     dreamingEnabled: boolean;
     dreamingModel: string;
+    heartbeatAgentId: string;
+    heartbeatModel: string;
+    heartbeatEvery: string;
+    systemAgentId: string;
     catalogModels: OpenClawCatalogModel[];
     providerCapabilities: OpenClawProviderCapability[];
     loading: boolean;
@@ -429,6 +433,8 @@ export interface OpenClawProvidersSlice {
     deleteEndpointProvider: (providerId: string) => Promise<void>;
     setDefaultModel: (primary: string, fallbacks: string[]) => Promise<void>;
     setDreamingConfig: (enabled: boolean, model: string) => Promise<void>;
+    setHeartbeatConfig: (patch: { agentId?: string; model?: string; every?: string }) => Promise<void>;
+    setSystemAgentId: (agentId: string) => Promise<void>;
     setApiKey: (provider: string, apiKey: string) => Promise<void>;
     refreshAuth: (provider?: string) => Promise<void>;
     logoutAuth: (
