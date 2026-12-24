@@ -4,6 +4,13 @@ import type {
   CharacterCardSettingsPatch,
   GroupRecord,
   ImportedCharacterRecord,
+  KenariApiKeyRecord,
+  KenariModel,
+  KenariPack,
+  KenariPerToolKeysResult,
+  KenariPlan,
+  KenariStatus,
+  KenariUsageDailyRow,
   ModalStatus,
   NotificationConfigState,
   NotificationRecord,
@@ -317,9 +324,22 @@ export interface ProvidersSlice {
     akashKeys: AkashApiKeyRecord[];
     akashYaml: string;
     modal: ModalStatus | null;
+    kenari: KenariStatus | null;
+    kenariKeys: KenariApiKeyRecord[];
+    kenariPlans: KenariPlan[];
+    kenariPacks: KenariPack[];
+    kenariModels: KenariModel[];
+    kenariUsageDaily: KenariUsageDailyRow[];
+    kenariPerToolKeys: KenariPerToolKeysResult | null;
     loading: boolean;
     error: string | null;
     loadProviders: () => Promise<void>;
+    loadKenariDetails: (refreshModels?: boolean) => Promise<void>;
+    addKenariKey: (label: string, key: string) => Promise<void>;
+    activateKenariKey: (id: string) => Promise<void>;
+    deleteKenariKey: (id: string) => Promise<void>;
+    createKenariTopup: (amountIdr: number) => Promise<Record<string, unknown>>;
+    checkKenariPayment: (id: string) => Promise<Record<string, unknown>>;
     deployAkash: (name?: string) => Promise<void>;
     stopAkash: () => Promise<void>;
     addAkashKey: (email: string, key: string) => Promise<void>;
