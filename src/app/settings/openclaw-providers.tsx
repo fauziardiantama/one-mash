@@ -6,6 +6,9 @@ import AddOpenClawProviderSheet, {
   ENDPOINT_CAPABLE_PROVIDERS,
 } from '../../components/settings/AddOpenClawProviderSheet';
 import DefaultModelSheet from '../../components/settings/DefaultModelSheet';
+import DreamingSettingsSheet, {
+  DreamingSettingsCard,
+} from '../../components/settings/DreamingSettingsSheet';
 import EndpointProviderSheet from '../../components/settings/EndpointProviderSheet';
 import OpenClawLoginWizardSheet from '../../components/settings/OpenClawLoginWizardSheet';
 import AppButton from '../../components/ui/AppButton';
@@ -47,6 +50,7 @@ export default function OpenClawProvidersScreen() {
   const [apiKeyTarget, setApiKeyTarget] = useState<string | null>(null);
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [defaultSheetOpen, setDefaultSheetOpen] = useState(false);
+  const [dreamingSheetOpen, setDreamingSheetOpen] = useState(false);
 
   const configuredProviders = useStore((s) => s.openclawProviders.configuredProviders);
   const endpointProviders = useStore((s) => s.openclawProviders.endpointProviders);
@@ -158,6 +162,8 @@ export default function OpenClawProvidersScreen() {
           </View>
           <Icon name="edit-2" size={16} color={COLORS.textMuted} />
         </TouchableOpacity>
+
+        <DreamingSettingsCard onPress={() => setDreamingSheetOpen(true)} />
 
         <AppButton
           label="+ Tambah Provider"
@@ -293,6 +299,11 @@ export default function OpenClawProvidersScreen() {
       <DefaultModelSheet
         visible={defaultSheetOpen}
         onClose={() => setDefaultSheetOpen(false)}
+      />
+
+      <DreamingSettingsSheet
+        visible={dreamingSheetOpen}
+        onClose={() => setDreamingSheetOpen(false)}
       />
 
       <InTreeBottomSheet visible={apiKeyTarget !== null} onClose={() => setApiKeyTarget(null)}>

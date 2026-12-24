@@ -136,6 +136,8 @@ export const createOpenClawProvidersSlice: StateCreator<
       endpointProviders: {},
       defaultPrimaryModel: '',
       defaultFallbacks: [],
+      dreamingEnabled: true,
+      dreamingModel: '',
       catalogModels: [],
       providerCapabilities: [],
       loading: false,
@@ -169,6 +171,9 @@ export const createOpenClawProvidersSlice: StateCreator<
           const defaultFallbacks = Array.isArray(cfg.agents?.defaults?.model?.fallbacks)
             ? cfg.agents.defaults.model.fallbacks
             : [];
+          const dreamingCfg = cfg.plugins?.entries?.['memory-core']?.config?.dreaming;
+          const dreamingEnabled = dreamingCfg?.enabled !== false;
+          const dreamingModel = typeof dreamingCfg?.model === 'string' ? dreamingCfg.model.trim() : '';
           const catalogModels = Array.isArray(modelsRes?.models) ? modelsRes.models : [];
           const authProviders = Array.isArray(authRes?.providers) ? authRes.providers : [];
           const providerCapabilities = Array.isArray(authRes?.providerCapabilities)
@@ -190,6 +195,8 @@ export const createOpenClawProvidersSlice: StateCreator<
               endpointProviders,
               defaultPrimaryModel,
               defaultFallbacks,
+              dreamingEnabled,
+              dreamingModel,
               catalogModels,
               providerCapabilities,
               loading: false,
@@ -251,6 +258,47 @@ export const createOpenClawProvidersSlice: StateCreator<
             { agents: { defaults: { model: { primary, fallbacks } } } },
             cfgRes?.hash,
             ['agents.defaults.model.fallbacks'],
+          );
+          await get().openclawProviders.loadAll(true);
+        } finally {
+          set((s) => ({ openclawProviders: { ...s.openclawProviders, saving: false } }));
+        }
+      },
+
+      setDreamingConfig: async (enabled: boolean, model: string) => {
+        set((s) => ({ openclawProviders: { ...s.openclawProviders, saving: true, error: null } }));
+        try {
+          const cfgRes = await getOpenClawConfig();
+          const prevEntry = cfgRes?.config?.plugins?.entries?.['memory-core'] ?? {};
+          const prevConfig = prevEntry.config ?? {};
+          const prevDreaming = prevConfig.dreaming ?? {};
+          const nextDreaming: Record<string, unknown> = {
+            ...prevDreaming,
+            enabled,
+          };
+          const trimmedModel = model.trim();
+          if (trimmedModel) {
+            nextDreaming.model = trimmedModel;
+          } else {
+            delete nextDreaming.model;
+          }
+          await patchOpenClawConfig(
+            {
+              plugins: {
+                entries: {
+                  'memory-core': {
+                    ...prevEntry,
+                    enabled: prevEntry.enabled !== false,
+                    config: {
+                      ...prevConfig,
+                      dreaming: nextDreaming,
+                    },
+                  },
+                },
+              },
+            },
+            cfgRes?.hash,
+            ['plugins.entries.memory-core.config.dreaming'],
           );
           await get().openclawProviders.loadAll(true);
         } finally {

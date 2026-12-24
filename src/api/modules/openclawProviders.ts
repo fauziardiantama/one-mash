@@ -33,6 +33,24 @@ export interface OpenClawConfigSnapshot {
         };
       };
     };
+    plugins?: {
+      entries?: Record<
+        string,
+        {
+          enabled?: boolean;
+          config?: {
+            dreaming?: {
+              enabled?: boolean;
+              model?: string;
+              [key: string]: unknown;
+            };
+            [key: string]: unknown;
+          };
+          [key: string]: unknown;
+        }
+      >;
+      [key: string]: unknown;
+    };
     [key: string]: unknown;
   };
 }

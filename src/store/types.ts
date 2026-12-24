@@ -397,6 +397,8 @@ export interface OpenClawProvidersSlice {
     endpointProviders: Record<string, OpenClawEndpointProviderConfig>;
     defaultPrimaryModel: string;
     defaultFallbacks: string[];
+    dreamingEnabled: boolean;
+    dreamingModel: string;
     catalogModels: OpenClawCatalogModel[];
     providerCapabilities: OpenClawProviderCapability[];
     loading: boolean;
@@ -426,6 +428,7 @@ export interface OpenClawProvidersSlice {
     ) => Promise<void>;
     deleteEndpointProvider: (providerId: string) => Promise<void>;
     setDefaultModel: (primary: string, fallbacks: string[]) => Promise<void>;
+    setDreamingConfig: (enabled: boolean, model: string) => Promise<void>;
     setApiKey: (provider: string, apiKey: string) => Promise<void>;
     refreshAuth: (provider?: string) => Promise<void>;
     logoutAuth: (
