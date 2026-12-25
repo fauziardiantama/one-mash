@@ -69,6 +69,7 @@ interface OpenClawAgentEntryConfig {
   subagents?: {
     allowAgents?: string[];
     delegationMode?: string;
+    delegateToolsTo?: string[];
   };
 }
 
@@ -454,6 +455,9 @@ export const createAgentsSlice: StateCreator<AppStore, [], [], AgentsSlice> = (s
           skillsFilter: Array.isArray(entry?.skills) ? entry.skills : null,
           subagentsAllow: Array.isArray(entry?.subagents?.allowAgents) ? entry.subagents.allowAgents : [],
           subagentsDelegationMode: entry?.subagents?.delegationMode,
+          subagentsDelegateToolsTo: Array.isArray(entry?.subagents?.delegateToolsTo)
+            ? entry.subagents.delegateToolsTo
+            : [],
           heartbeatEvery: entry?.heartbeat?.every,
           verboseDefault: entry?.verboseDefault,
           reasoningDefault: entry?.reasoningDefault,
@@ -645,15 +649,25 @@ export const createAgentsSlice: StateCreator<AppStore, [], [], AgentsSlice> = (s
         if (patch.heartbeatEvery !== undefined) {
           entryPatch.heartbeat = patch.heartbeatEvery?.trim() ? { every: patch.heartbeatEvery.trim() } : null;
         }
-        if (patch.subagentsAllow !== undefined || patch.subagentsDelegationMode !== undefined) {
+        if (
+          patch.subagentsAllow !== undefined ||
+          patch.subagentsDelegationMode !== undefined ||
+          patch.subagentsDelegateToolsTo !== undefined
+        ) {
           entryPatch.subagents = {
             ...(patch.subagentsAllow !== undefined ? { allowAgents: patch.subagentsAllow } : {}),
             ...(patch.subagentsDelegationMode !== undefined
               ? { delegationMode: patch.subagentsDelegationMode || null }
               : {}),
+            ...(patch.subagentsDelegateToolsTo !== undefined
+              ? { delegateToolsTo: patch.subagentsDelegateToolsTo }
+              : {}),
           };
           if (patch.subagentsAllow !== undefined) {
             replacePaths.push(`${entryPrefix}.subagents.allowAgents`);
+          }
+          if (patch.subagentsDelegateToolsTo !== undefined) {
+            replacePaths.push(`${entryPrefix}.subagents.delegateToolsTo`);
           }
         }
 

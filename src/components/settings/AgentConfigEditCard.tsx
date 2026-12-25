@@ -45,6 +45,7 @@ export default function AgentConfigEditCard({
   const [typingMode, setTypingMode] = useState(detail?.typingMode || s?.typingMode || '');
   const [subagentsAllow, setSubagentsAllow] = useState<string[]>(detail?.subagentsAllow || []);
   const [delegationMode, setDelegationMode] = useState(detail?.subagentsDelegationMode || '');
+  const [delegateToolsTo, setDelegateToolsTo] = useState<string[]>(detail?.subagentsDelegateToolsTo || []);
   const [heartbeatEvery, setHeartbeatEvery] = useState(detail?.heartbeatEvery || s?.heartbeatEvery || '');
   const [modelPickerMode, setModelPickerMode] = useState<'primary' | 'fallbacks' | null>(null);
 
@@ -61,6 +62,7 @@ export default function AgentConfigEditCard({
     setTypingMode(detail?.typingMode || s?.typingMode || '');
     setSubagentsAllow(detail?.subagentsAllow || []);
     setDelegationMode(detail?.subagentsDelegationMode || '');
+    setDelegateToolsTo(detail?.subagentsDelegateToolsTo || []);
     setHeartbeatEvery(detail?.heartbeatEvery || s?.heartbeatEvery || '');
   }, [agentId, detail, s]);
 
@@ -73,6 +75,12 @@ export default function AgentConfigEditCard({
       const cleaned = prev.filter((x) => x !== '*');
       return cleaned.includes(target) ? cleaned.filter((x) => x !== target) : [...cleaned, target];
     });
+  };
+
+  const toggleDelegateToolsTarget = (target: string) => {
+    setDelegateToolsTo((prev) =>
+      prev.includes(target) ? prev.filter((x) => x !== target) : [...prev, target],
+    );
   };
 
   const handleSave = () =>
@@ -89,10 +97,13 @@ export default function AgentConfigEditCard({
       typingMode: typingMode || null,
       subagentsAllow,
       subagentsDelegationMode: delegationMode || null,
+      subagentsDelegateToolsTo: delegateToolsTo,
       heartbeatEvery: heartbeatEvery.trim() || null,
     });
 
   const otherAgentTargets = ['*', ...allAgents.map((a) => a.id).filter((id) => id !== agentId)];
+  const delegateToolTargets = allAgents.map((a) => a.id).filter((id) => id !== agentId);
+  const hasStrictToolsAllow = Array.isArray(detail?.toolsAllow);
 
   return (
     <View style={styles.card}>
@@ -199,6 +210,31 @@ export default function AgentConfigEditCard({
         onSelect={setDelegationMode}
       />
 
+      {delegateToolTargets.length > 0 ? (
+        <View style={styles.fieldGroup}>
+          <Text style={styles.fieldLabel}>Delegate Tools To (Subagent Pakai Tool Sendiri)</Text>
+          <View style={styles.wrapRow}>
+            {delegateToolTargets.map((id) => {
+              const active = delegateToolsTo.includes(id);
+              return (
+                <TouchableOpacity
+                  key={id}
+                  activeOpacity={0.75}
+                  style={[styles.chip, active && styles.chipActive]}
+                  onPress={() => toggleDelegateToolsTarget(id)}>
+                  <Text style={[styles.chipText, active && styles.chipTextActive]}>@{id}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          <Text style={styles.helperText}>
+            {hasStrictToolsAllow
+              ? 'Perhatian: Allowlist ketat (tools.allow) aktif. Matikan di tab Tools agar delegateToolsTo bekerja.'
+              : 'Subagent terpilih tetap membawa policy tool sendiri (mis. exec) walau agen ini memblokirnya.'}
+          </Text>
+        </View>
+      ) : null}
+
       <AppInput
         label="Heartbeat Interval (Opsional)"
         placeholder="Contoh: 30m atau kosongkan"
@@ -233,6 +269,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: FONTS.bold,
     marginBottom: 6,
+    marginLeft: 4,
+  },
+  helperText: {
+    color: COLORS.textDim,
+    fontSize: 11,
+    fontFamily: FONTS.regular,
+    marginTop: 6,
     marginLeft: 4,
   },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },

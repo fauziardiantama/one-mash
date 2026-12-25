@@ -128,6 +128,7 @@ export interface AgentConfigUpdateInput {
   typingMode?: string | null;
   subagentsAllow?: string[];
   subagentsDelegationMode?: string | null;
+  subagentsDelegateToolsTo?: string[];
   heartbeatEvery?: string | null;
 }
 
@@ -193,6 +194,7 @@ export interface AgentDetailData {
   skillsFilter: string[] | null;
   subagentsAllow: string[];
   subagentsDelegationMode?: string;
+  subagentsDelegateToolsTo: string[];
   heartbeatEvery?: string;
   verboseDefault?: string;
   reasoningDefault?: string;
